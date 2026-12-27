@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../categories/screens/categories_screen.dart';
 import 'about_screen.dart';
+import 'app_icon_screen.dart';
 import 'backup_management_screen.dart';
 import '../widgets/settings_tile.dart';
 
@@ -70,6 +71,17 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 8),
+        SettingsTile(
+          icon: Icons.app_settings_alt_outlined,
+          title: 'Иконка приложения',
+          subtitle: 'Выбор значка Moneta',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AppIconScreen()),
+            );
+          },
         ),
         const SizedBox(height: 28),
         _buildSectionTitle(context, 'Управление'),

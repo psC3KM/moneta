@@ -21,6 +21,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   bool _isLoading = true;
   String? _error;
   List<AccountWithBalance> _accounts = [];
+  Map<String, int> _totalBalances = {};
 
   @override
   void initState() {
@@ -46,11 +47,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
     try {
       final accounts = await _repository.getActiveAccounts();
+      final totalBalances = await _repository.getTotalBalancesByCurrency();
 
       if (!mounted) return;
 
       setState(() {
         _accounts = accounts;
+        _totalBalances = totalBalances;
         _isLoading = false;
       });
     } catch (error) {
@@ -61,22 +64,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
         _isLoading = false;
       });
     }
-  }
-
-  Map<String, int> get _totals {
-    final result = <String, int>{};
-
-    for (final item in _accounts) {
-      if (item.account.includeInTotal) {
-        result.update(
-          item.account.currencyCode,
-          (value) => value + item.balanceMinor,
-          ifAbsent: () => item.balanceMinor,
-        );
-      }
-    }
-
-    return result;
   }
 
   Future<void> _openAccountForm([AccountWithBalance? item]) async {
@@ -147,17 +134,19 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(24),
-                children: const [
-                  SizedBox(height: 90),
-                  Icon(Icons.account_balance_wallet_outlined, size: 54),
-                  SizedBox(height: 16),
-                  Text(
-                    'Пока нет счетов',
+                children: [
+                  _TotalsCard(totals: _totalBalances),
+                  const SizedBox(height: 20),
+                  const SizedBox(height: 90),
+                  const Icon(Icons.account_balance_wallet_outlined, size: 54),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Нет активных счетов',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                   ),
-                  SizedBox(height: 8),
-                  Text(
+                  const SizedBox(height: 8),
+                  const Text(
                     'Добавьте карту, наличные или накопительный '
                     'счёт, чтобы начать учитывать деньги.',
                     textAlign: TextAlign.center,
@@ -168,7 +157,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                 children: [
-                  _TotalsCard(totals: _totals),
+                  _TotalsCard(totals: _totalBalances),
                   const SizedBox(height: 20),
                   Text('Мои счета', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 10),

@@ -135,6 +135,24 @@ void main() {
     expect(totals['RUB'], 10000);
   });
 
+  test('Archived accounts remain included in total balances', () async {
+    await createAccount(name: 'Active account', initialBalanceMinor: 10000);
+
+    final archivedAccountId = await createAccount(
+      name: 'Archived account',
+      initialBalanceMinor: 5000,
+    );
+
+    await accountsRepository.archiveAccount(archivedAccountId);
+
+    final totals = await accountsRepository.getTotalBalancesByCurrency();
+    final activeAccounts = await accountsRepository.getActiveAccounts();
+
+    expect(totals['RUB'], 15000);
+    expect(activeAccounts.length, 1);
+    expect(activeAccounts.single.account.name, 'Active account');
+  });
+
   test('Archived account can be restored', () async {
     final accountId = await createAccount();
 

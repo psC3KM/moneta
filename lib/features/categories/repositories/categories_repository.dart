@@ -10,6 +10,70 @@ class CategoriesRepository {
 
   CategoriesRepository(this.database);
 
+  /// Создаёт стандартные категории, если таблица категорий пуста.
+  ///
+  /// Повторный вызов безопасен: существующие категории не изменяются.
+  Future<void> ensureDefaultCategories() async {
+    await database.transaction(() async {
+      final existing = await database.select(database.categories).get();
+
+      if (existing.isNotEmpty) return;
+
+      const expenses = [
+        ('Еда', 'restaurant', 0xFFD49A52),
+        ('Транспорт', 'directions_car', 0xFF5C8DAD),
+        ('Дом', 'home', 0xFF789B78),
+        ('Здоровье', 'medical', 0xFFB87575),
+        ('Развлечения', 'movie', 0xFF8D79B5),
+        ('Подписки', 'subscriptions', 0xFF5D9B9A),
+        ('Покупки', 'shopping', 0xFFCA789D),
+        ('Другое', 'category', 0xFF77818C),
+      ];
+
+      const incomes = [
+        ('Зарплата', 'work', 0xFF789B78),
+        ('Подработка', 'payments', 0xFF5C8DAD),
+        ('Возврат', 'card_giftcard', 0xFFD49A52),
+        ('Другое', 'category', 0xFF77818C),
+      ];
+
+      final now = DateTime.now();
+      final companions = <CategoriesCompanion>[];
+
+      for (final item in expenses) {
+        companions.add(
+          CategoriesCompanion.insert(
+            id: _uuid.v4(),
+            name: item.$1,
+            type: CategoryType.expense.name,
+            iconCode: item.$2,
+            colorValue: item.$3,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
+
+      for (final item in incomes) {
+        companions.add(
+          CategoriesCompanion.insert(
+            id: _uuid.v4(),
+            name: item.$1,
+            type: CategoryType.income.name,
+            iconCode: item.$2,
+            colorValue: item.$3,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
+
+      await database.batch((batch) {
+        batch.insertAll(database.categories, companions);
+      });
+    });
+  }
+
   Future<String> createCategory({
     required String name,
     required CategoryType type,

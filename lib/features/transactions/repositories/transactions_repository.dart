@@ -97,29 +97,25 @@ class TransactionsRepository {
     required DateTime occurredAt,
     String? comment,
   }) async {
-    if (sourceAccountId == destinationAccountId) {
-      throw ArgumentError('Source and destination accounts must differ.');
-    }
-
-    if (amountMinor <= 0 || destinationAmountMinor <= 0) {
-      throw ArgumentError('Transfer amounts must be greater than zero.');
-    }
-
-    if (feeAmountMinor < 0) {
-      throw ArgumentError('Transfer fee cannot be negative.');
-    }
+    _validateTransferAmounts(
+      sourceAccountId: sourceAccountId,
+      destinationAccountId: destinationAccountId,
+      amountMinor: amountMinor,
+      destinationAmountMinor: destinationAmountMinor,
+      feeAmountMinor: feeAmountMinor,
+    );
 
     final sourceAccount = await _requireActiveAccount(sourceAccountId);
     final destinationAccount = await _requireActiveAccount(
       destinationAccountId,
     );
 
-    if (sourceAccount.currencyCode == destinationAccount.currencyCode &&
-        amountMinor != destinationAmountMinor) {
-      throw ArgumentError(
-        'Transfer amounts must match when currencies are identical.',
-      );
-    }
+    _validateTransferCurrencies(
+      sourceAccount.currencyCode,
+      destinationAccount.currencyCode,
+      amountMinor,
+      destinationAmountMinor,
+    );
 
     final id = _uuid.v4();
     final now = DateTime.now();
@@ -145,6 +141,200 @@ class TransactionsRepository {
         );
 
     return id;
+  }
+
+  Future<Transaction?> getTransactionById(String id) {
+    return (database.select(
+      database.transactions,
+    )..where((item) => item.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<void> updateTransaction({
+    required String id,
+    String? accountId,
+    String? sourceAccountId,
+    String? destinationAccountId,
+    String? categoryId,
+    required int amountMinor,
+    int? destinationAmountMinor,
+    int feeAmountMinor = 0,
+    required DateTime occurredAt,
+    String? comment,
+  }) async {
+    final existing = await getTransactionById(id);
+
+    if (existing == null) {
+      throw StateError('Transaction not found: $id');
+    }
+
+    final type = TransactionType.fromDatabaseValue(existing.type);
+
+    if (type == TransactionType.transfer) {
+      await _updateTransfer(
+        id: id,
+        sourceAccountId: sourceAccountId,
+        destinationAccountId: destinationAccountId,
+        amountMinor: amountMinor,
+        destinationAmountMinor: destinationAmountMinor,
+        feeAmountMinor: feeAmountMinor,
+        occurredAt: occurredAt,
+        comment: comment,
+      );
+    } else {
+      await _updateSimpleTransaction(
+        id: id,
+        type: type,
+        accountId: accountId,
+        categoryId: categoryId,
+        amountMinor: amountMinor,
+        occurredAt: occurredAt,
+        comment: comment,
+      );
+    }
+  }
+
+  Future<void> _updateSimpleTransaction({
+    required String id,
+    required TransactionType type,
+    required String? accountId,
+    required String? categoryId,
+    required int amountMinor,
+    required DateTime occurredAt,
+    required String? comment,
+  }) async {
+    if (accountId == null || accountId.isEmpty) {
+      throw ArgumentError('An account must be selected.');
+    }
+
+    if (categoryId == null || categoryId.isEmpty) {
+      throw ArgumentError('A category must be selected.');
+    }
+
+    if (amountMinor <= 0) {
+      throw ArgumentError('Transaction amount must be greater than zero.');
+    }
+
+    await _requireActiveAccount(accountId);
+
+    await _requireActiveCategory(
+      categoryId,
+      type == TransactionType.expense
+          ? CategoryType.expense
+          : CategoryType.income,
+    );
+
+    await (database.update(
+      database.transactions,
+    )..where((item) => item.id.equals(id))).write(
+      TransactionsCompanion(
+        accountId: Value(accountId),
+        sourceAccountId: const Value(null),
+        destinationAccountId: const Value(null),
+        categoryId: Value(categoryId),
+        amountMinor: Value(amountMinor),
+        destinationAmountMinor: const Value(null),
+        feeAmountMinor: const Value(0),
+        occurredAt: Value(occurredAt),
+        comment: Value(_normalizeComment(comment)),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> _updateTransfer({
+    required String id,
+    required String? sourceAccountId,
+    required String? destinationAccountId,
+    required int amountMinor,
+    required int? destinationAmountMinor,
+    required int feeAmountMinor,
+    required DateTime occurredAt,
+    required String? comment,
+  }) async {
+    if (sourceAccountId == null || sourceAccountId.isEmpty) {
+      throw ArgumentError('A source account must be selected.');
+    }
+
+    if (destinationAccountId == null || destinationAccountId.isEmpty) {
+      throw ArgumentError('A destination account must be selected.');
+    }
+
+    final receivedAmount = destinationAmountMinor;
+
+    if (receivedAmount == null) {
+      throw ArgumentError('A destination amount must be provided.');
+    }
+
+    _validateTransferAmounts(
+      sourceAccountId: sourceAccountId,
+      destinationAccountId: destinationAccountId,
+      amountMinor: amountMinor,
+      destinationAmountMinor: receivedAmount,
+      feeAmountMinor: feeAmountMinor,
+    );
+
+    final sourceAccount = await _requireActiveAccount(sourceAccountId);
+    final destinationAccount = await _requireActiveAccount(
+      destinationAccountId,
+    );
+
+    _validateTransferCurrencies(
+      sourceAccount.currencyCode,
+      destinationAccount.currencyCode,
+      amountMinor,
+      receivedAmount,
+    );
+
+    await (database.update(
+      database.transactions,
+    )..where((item) => item.id.equals(id))).write(
+      TransactionsCompanion(
+        accountId: const Value(null),
+        sourceAccountId: Value(sourceAccountId),
+        destinationAccountId: Value(destinationAccountId),
+        categoryId: const Value(null),
+        amountMinor: Value(amountMinor),
+        destinationAmountMinor: Value(receivedAmount),
+        feeAmountMinor: Value(feeAmountMinor),
+        occurredAt: Value(occurredAt),
+        comment: Value(_normalizeComment(comment)),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  void _validateTransferAmounts({
+    required String sourceAccountId,
+    required String destinationAccountId,
+    required int amountMinor,
+    required int destinationAmountMinor,
+    required int feeAmountMinor,
+  }) {
+    if (sourceAccountId == destinationAccountId) {
+      throw ArgumentError('Source and destination accounts must differ.');
+    }
+
+    if (amountMinor <= 0 || destinationAmountMinor <= 0) {
+      throw ArgumentError('Transfer amounts must be greater than zero.');
+    }
+
+    if (feeAmountMinor < 0) {
+      throw ArgumentError('Transfer fee cannot be negative.');
+    }
+  }
+
+  void _validateTransferCurrencies(
+    String sourceCurrency,
+    String destinationCurrency,
+    int amountMinor,
+    int destinationAmountMinor,
+  ) {
+    if (sourceCurrency == destinationCurrency &&
+        amountMinor != destinationAmountMinor) {
+      throw ArgumentError(
+        'Transfer amounts must match when currencies are identical.',
+      );
+    }
   }
 
   Future<Account> _requireActiveAccount(String accountId) async {
@@ -211,9 +401,7 @@ class TransactionsRepository {
   }
 
   Future<void> deleteTransaction(String id) async {
-    final transaction = await (database.select(
-      database.transactions,
-    )..where((item) => item.id.equals(id))).getSingleOrNull();
+    final transaction = await getTransactionById(id);
 
     if (transaction == null) {
       throw StateError('Transaction not found: $id');

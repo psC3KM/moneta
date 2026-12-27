@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/enums/transaction_type.dart';
 import '../../features/accounts/screens/accounts_screen.dart';
 import '../../features/operations/screens/operations_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
+import '../../features/transactions/screens/add_transaction_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({
@@ -24,7 +26,7 @@ class _MainNavigationState extends State<MainNavigation> {
   static const List<String> _titles = ['Операции', 'Счета', 'Настройки'];
 
   Future<void> _showAddOptions() async {
-    final selectedType = await showModalBottomSheet<String>(
+    final selectedType = await showModalBottomSheet<TransactionType>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) {
@@ -37,17 +39,23 @@ class _MainNavigationState extends State<MainNavigation> {
                 ListTile(
                   leading: const Icon(Icons.arrow_upward),
                   title: const Text('Расход'),
-                  onTap: () => Navigator.pop(sheetContext, 'Расход'),
+                  onTap: () {
+                    Navigator.pop(sheetContext, TransactionType.expense);
+                  },
                 ),
                 ListTile(
                   leading: const Icon(Icons.arrow_downward),
                   title: const Text('Доход'),
-                  onTap: () => Navigator.pop(sheetContext, 'Доход'),
+                  onTap: () {
+                    Navigator.pop(sheetContext, TransactionType.income);
+                  },
                 ),
                 ListTile(
                   leading: const Icon(Icons.swap_horiz),
                   title: const Text('Перевод между счетами'),
-                  onTap: () => Navigator.pop(sheetContext, 'Перевод'),
+                  onTap: () {
+                    Navigator.pop(sheetContext, TransactionType.transfer);
+                  },
                 ),
               ],
             ),
@@ -56,17 +64,24 @@ class _MainNavigationState extends State<MainNavigation> {
       },
     );
 
-    if (!mounted || selectedType == null) {
-      return;
-    }
+    if (!mounted || selectedType == null) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Форма «$selectedType» будет подключена в функциональном блоке операций.',
-        ),
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AddTransactionScreen(type: selectedType),
       ),
     );
+
+    if (!mounted || result != true) return;
+
+    final message = switch (selectedType) {
+      TransactionType.expense => 'Расход сохранён',
+      TransactionType.income => 'Доход сохранён',
+      TransactionType.transfer => 'Перевод сохранён',
+    };
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

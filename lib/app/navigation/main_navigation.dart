@@ -23,6 +23,9 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
+  final GlobalKey<OperationsScreenState> _operationsScreenKey =
+      GlobalKey<OperationsScreenState>();
+
   static const List<String> _titles = ['Операции', 'Счета', 'Настройки'];
 
   Future<void> _showAddOptions() async {
@@ -74,6 +77,12 @@ class _MainNavigationState extends State<MainNavigation> {
 
     if (!mounted || result != true) return;
 
+    if (selectedType != TransactionType.transfer) {
+      await _operationsScreenKey.currentState?.reload();
+    }
+
+    if (!mounted) return;
+
     final message = switch (selectedType) {
       TransactionType.expense => 'Расход сохранён',
       TransactionType.income => 'Доход сохранён',
@@ -92,7 +101,7 @@ class _MainNavigationState extends State<MainNavigation> {
         child: IndexedStack(
           index: _selectedIndex,
           children: [
-            const OperationsScreen(),
+            OperationsScreen(key: _operationsScreenKey),
             const AccountsScreen(),
             SettingsScreen(
               themeMode: widget.themeMode,

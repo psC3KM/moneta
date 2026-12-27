@@ -59,8 +59,17 @@ class MainActivity : FlutterActivity() {
     private fun setAppIcon(iconId: String) {
         val packageManager = packageManager
 
-        // Сначала отключаем все альтернативные иконки,
-        // кроме той, которую пользователь выбрал.
+        // Сначала включаем выбранную иконку.
+        packageManager.setComponentEnabledSetting(
+            ComponentName(
+                this,
+                "$packageName.MainActivityAlias$iconId"
+            ),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
+
+        // Затем отключаем все остальные иконки.
         ICON_IDS
             .filter { it != iconId }
             .forEach { id ->
@@ -73,15 +82,5 @@ class MainActivity : FlutterActivity() {
                     PackageManager.DONT_KILL_APP
                 )
             }
-
-        // Включаем выбранную иконку.
-        packageManager.setComponentEnabledSetting(
-            ComponentName(
-                this,
-                "$packageName.MainActivityAlias$iconId"
-            ),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP
-        )
     }
 }

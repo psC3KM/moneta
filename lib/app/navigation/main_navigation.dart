@@ -63,7 +63,7 @@ class _MainNavigationState extends State<MainNavigation> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Форма «$selectedType» будет подключена на следующем этапе.',
+          'Форма «$selectedType» будет подключена в функциональном блоке операций.',
         ),
       ),
     );

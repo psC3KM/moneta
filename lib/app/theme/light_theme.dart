@@ -1,34 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 
-class DarkTheme {
-  DarkTheme._();
+class LightTheme {
+  LightTheme._();
 
   static final ThemeData data = ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: Brightness.light,
     colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF8EBAA5),
-      brightness: Brightness.dark,
+      seedColor: const Color(0xFF52796F),
+      brightness: Brightness.light,
     ),
-    scaffoldBackgroundColor: const Color(0xFF191F1C),
+    scaffoldBackgroundColor: const Color(0xFFF7F8F6),
     appBarTheme: const AppBarTheme(
       centerTitle: false,
       elevation: 0,
       scrolledUnderElevation: 0,
-      backgroundColor: Color(0xFF191F1C),
-      foregroundColor: Color(0xFFE9EEE9),
+      backgroundColor: Color(0xFFF7F8F6),
+      foregroundColor: Color(0xFF252B28),
     ),
     navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Color(0xFF191F1C),
-      indicatorColor: Color(0xFF354A3F),
+      backgroundColor: Color(0xFFF7F8F6),
+      indicatorColor: Color(0xFFDCE9E2),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: Color(0xFF8EBAA5),
-      foregroundColor: Color(0xFF17211B),
+      backgroundColor: Color(0xFF52796F),
+      foregroundColor: Colors.white,
     ),
     cardTheme: const CardThemeData(
-      color: Color(0xFF252D28),
+      color: Color(0xFFFFFFFF),
       elevation: 0,
       margin: EdgeInsets.zero,
     ),

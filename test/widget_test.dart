@@ -1,3 +1,4 @@
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,7 +17,7 @@ void main() {
       const MonetaApp(initialThemeMode: ThemeMode.system),
     );
 
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Операции'), findsWidgets);
     expect(find.text('Счета'), findsOneWidget);
@@ -24,7 +25,8 @@ void main() {
     expect(find.byTooltip('Добавить операцию'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Добавить операцию'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Расход'), findsOneWidget);
     expect(find.text('Доход'), findsOneWidget);

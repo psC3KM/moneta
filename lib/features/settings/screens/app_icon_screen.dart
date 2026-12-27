@@ -80,6 +80,29 @@ class _AppIconScreenState extends State<AppIconScreen> {
     }
   }
 
+  Widget _buildIconPreview(String iconId) {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Image.asset(
+            'assets/app_icons/moneta_${iconId}_background.png',
+            fit: BoxFit.contain,
+            width: double.infinity,
+            height: double.infinity,
+          ),
+          Image.asset(
+            'assets/app_icons/moneta_${iconId}_foreground.png',
+            fit: BoxFit.contain,
+            width: double.infinity,
+            height: double.infinity,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildIconCard(String iconId) {
     final colorScheme = Theme.of(context).colorScheme;
     final isSelected = iconId == _selectedIconId;
@@ -108,11 +131,7 @@ class _AppIconScreenState extends State<AppIconScreen> {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Image.asset(
-                      'assets/app_icons/moneta_$iconId.png',
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                    ),
+                    _buildIconPreview(iconId),
                     if (isChanging)
                       Container(
                         color: colorScheme.surface.withValues(alpha: 0.65),

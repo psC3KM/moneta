@@ -643,6 +643,27 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
     }
   }
 
+  Future<void> _openBalanceAdjustment(Account account) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _BalanceAdjustmentDialog(
+        account: account,
+        currentBalanceMinor: _balance,
+        repository: _transactionsRepository,
+      ),
+    );
+
+    if (saved != true || !mounted) return;
+
+    await _load();
+    widget.onChanged();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Баланс скорректирован')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final account = _account;
@@ -685,6 +706,17 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
                               ? 'Учитывается в общем балансе'
                               : 'Не учитывается в общем балансе',
                         ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: account.isArchived
+                                ? null
+                                : () => _openBalanceAdjustment(account),
+                            icon: const Icon(Icons.tune),
+                            label: const Text('Корректировка баланса'),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -716,6 +748,221 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
   }
 }
 
+class _BalanceAdjustmentDialog extends StatefulWidget {
+  const _BalanceAdjustmentDialog({
+    required this.account,
+    required this.currentBalanceMinor,
+    required this.repository,
+  });
+
+  final Account account;
+  final int currentBalanceMinor;
+  final TransactionsRepository repository;
+
+  @override
+  State<_BalanceAdjustmentDialog> createState() =>
+      _BalanceAdjustmentDialogState();
+}
+
+class _BalanceAdjustmentDialogState extends State<_BalanceAdjustmentDialog> {
+  final _formKey = GlobalKey<FormState>();
+
+  late final TextEditingController _balanceController;
+  final _commentController = TextEditingController();
+
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final current = widget.currentBalanceMinor;
+    final value = _minorToInput(current.abs(), widget.account.currencyCode);
+
+    _balanceController = TextEditingController(
+      text: current < 0 ? '-$value' : value,
+    );
+  }
+
+  @override
+  void dispose() {
+    _balanceController.dispose();
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  int? _parseBalance(String input) {
+    var normalized = input
+        .trim()
+        .replaceAll(RegExp(r'[\s\u00A0\u202F]'), '')
+        .replaceAll(',', '.');
+
+    if (normalized.isEmpty) return null;
+
+    var sign = 1;
+
+    if (normalized.startsWith('-')) {
+      sign = -1;
+      normalized = normalized.substring(1);
+    } else if (normalized.startsWith('+')) {
+      normalized = normalized.substring(1);
+    }
+
+    if (normalized.isEmpty) return null;
+
+    final digits = CurrencyConstants.fractionDigitsFor(
+      widget.account.currencyCode.toUpperCase(),
+    );
+
+    final pattern = digits == 0
+        ? RegExp(r'^\d+$')
+        : RegExp('^\\d+(?:\\.\\d{1,$digits})?\$');
+
+    if (!pattern.hasMatch(normalized)) return null;
+
+    final parts = normalized.split('.');
+    final whole = int.tryParse(parts.first);
+
+    if (whole == null) return null;
+
+    final multiplier = _currencyMultiplier(digits);
+    const maxAmount = 9000000000000000;
+
+    if (whole > maxAmount ~/ multiplier) return null;
+
+    final fraction = parts.length > 1
+        ? int.tryParse(parts[1].padRight(digits, '0')) ?? 0
+        : 0;
+
+    final result = whole * multiplier + fraction;
+
+    if (result > maxAmount) return null;
+
+    return result * sign;
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+
+    final newBalance = _parseBalance(_balanceController.text);
+
+    if (newBalance == null) return;
+
+    final difference = newBalance - widget.currentBalanceMinor;
+
+    if (difference == 0) {
+      setState(() => _error = 'Баланс не изменился.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    try {
+      await widget.repository.createBalanceAdjustment(
+        accountId: widget.account.id,
+        amountMinor: difference,
+        occurredAt: DateTime.now(),
+        comment: _commentController.text,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _saving = false;
+        _error = 'Не удалось скорректировать баланс: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Корректировка баланса'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Текущий остаток: '
+                '${_formatMinor(widget.currentBalanceMinor, widget.account.currencyCode)}',
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _balanceController,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Новый остаток',
+                  suffixText: widget.account.currencyCode,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  return _parseBalance(value ?? '') == null
+                      ? 'Введите корректную сумму'
+                      : null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _commentController,
+                maxLength: 200,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Комментарий (необязательно)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                'Будет записана только разница между текущим и новым остатком. '
+                'Старые операции и начальный баланс не изменятся.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Сохранить'),
+        ),
+      ],
+    );
+  }
+}
+
 class _TransactionHistoryTile extends StatelessWidget {
   const _TransactionHistoryTile({
     required this.transaction,
@@ -731,20 +978,29 @@ class _TransactionHistoryTile extends StatelessWidget {
 
     final isTransfer = type == TransactionType.transfer;
     final isIncome = type == TransactionType.income;
+    final isAdjustment = type == TransactionType.adjustment;
 
     final isOutgoing = isTransfer
         ? transaction.sourceAccountId == account.id
-        : !isIncome;
+        : !isIncome && !isAdjustment;
 
     final amount = isTransfer && !isOutgoing
         ? (transaction.destinationAmountMinor ?? transaction.amountMinor)
         : transaction.amountMinor;
 
-    final signed = isOutgoing ? -amount : amount;
+    final signed = isAdjustment
+        ? transaction.amountMinor
+        : isOutgoing
+        ? -amount
+        : amount;
 
-    final title = isTransfer
+    final title = isAdjustment
+        ? 'Корректировка баланса'
+        : isTransfer
         ? (isOutgoing ? 'Перевод отправлен' : 'Перевод получен')
-        : (isIncome ? 'Доход' : 'Расход');
+        : isIncome
+        ? 'Доход'
+        : 'Расход';
 
     final date = transaction.occurredAt.toLocal();
 
@@ -762,7 +1018,9 @@ class _TransactionHistoryTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
         child: Icon(
-          isTransfer
+          isAdjustment
+              ? Icons.tune
+              : isTransfer
               ? Icons.swap_horiz
               : isIncome
               ? Icons.south_west

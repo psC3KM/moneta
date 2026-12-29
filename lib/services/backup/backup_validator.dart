@@ -1,6 +1,6 @@
-import '../../../core/enums/account_type.dart';
-import '../../../core/enums/category_type.dart';
-import '../../../core/enums/transaction_type.dart';
+import '../../core/enums/account_type.dart';
+import '../../core/enums/category_type.dart';
+import '../../core/enums/transaction_type.dart';
 
 class BackupValidator {
   BackupValidator._();

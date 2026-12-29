@@ -158,6 +158,46 @@ void main() {
     expect(csv, contains(',10000,125,100,'));
   });
 
+  test('exports a negative adjustment as a numeric value', () async {
+    final now = DateTime(2026, 12, 28, 12);
+
+    await database
+        .into(database.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            id: 'account-1',
+            name: 'Основной счёт',
+            type: 'card',
+            currencyCode: 'RUB',
+            initialBalanceMinor: 100000,
+            createdAt: now,
+          ),
+        );
+
+    await database
+        .into(database.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: 'adjustment-1',
+            type: 'adjustment',
+            accountId: const Value('account-1'),
+            categoryId: const Value(null),
+            amountMinor: -5000,
+            feeAmountMinor: const Value(0),
+            destinationAmountMinor: const Value(null),
+            occurredAt: now,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    final csv = await service.exportTransactions();
+
+    expect(csv, contains('adjustment-1,adjustment,'));
+    expect(csv, contains(',-5000,,0,'));
+    expect(csv, isNot(contains(",'-5000")));
+  });
+
   test('protects formula-like comments in CSV', () async {
     final now = DateTime(2026, 12, 27, 12);
 

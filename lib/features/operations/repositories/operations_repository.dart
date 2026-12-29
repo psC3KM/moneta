@@ -29,8 +29,10 @@ class OperationsRepository {
   Future<List<OperationEntry>> getOperations({
     required TransactionType type,
   }) async {
-    if (type == TransactionType.transfer) {
-      throw ArgumentError('Transfers are not shown in operation statistics.');
+    if (type != TransactionType.expense && type != TransactionType.income) {
+      throw ArgumentError(
+        'Only income and expense transactions are shown in statistics.',
+      );
     }
 
     final transactions =

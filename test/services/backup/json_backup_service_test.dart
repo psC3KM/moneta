@@ -104,6 +104,60 @@ void main() {
     expect(transactions.single.comment, 'Покупка');
   });
 
+  test('restores a negative balance adjustment', () async {
+    final now = DateTime(2026, 12, 28, 12);
+
+    await database
+        .into(database.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            id: 'account-adjustment',
+            name: 'Основной счёт',
+            type: 'card',
+            currencyCode: 'RUB',
+            initialBalanceMinor: 100000,
+            createdAt: now,
+          ),
+        );
+
+    await database
+        .into(database.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: 'adjustment-1',
+            type: 'adjustment',
+            accountId: const Value('account-adjustment'),
+            categoryId: const Value(null),
+            amountMinor: -25000,
+            destinationAmountMinor: const Value(null),
+            feeAmountMinor: const Value(0),
+            occurredAt: now,
+            comment: const Value('Исправление остатка'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    final content = await service.createBackup();
+
+    await database.delete(database.transactions).go();
+    await database.delete(database.accounts).go();
+
+    final summary = await service.restoreBackup(content);
+
+    final restored = await database.select(database.transactions).get();
+    final restoredAccount = await database
+        .select(database.accounts)
+        .getSingle();
+
+    expect(summary.transactionsCount, 1);
+    expect(restored.single.type, 'adjustment');
+    expect(restored.single.amountMinor, -25000);
+    expect(restored.single.categoryId, null);
+    expect(restored.single.comment, 'Исправление остатка');
+    expect(restoredAccount.id, 'account-adjustment');
+  });
+
   test('invalid backup does not modify existing database data', () async {
     final now = DateTime(2026, 12, 27, 12);
 

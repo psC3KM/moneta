@@ -76,8 +76,13 @@ class CsvExportService {
   String _escapeField(String value) {
     var normalized = value;
 
-    // Защита от выполнения формул при открытии CSV в табличных редакторах.
-    if (RegExp(r'^[\s]*[=+\-@]').hasMatch(normalized)) {
+    // Отрицательное целое число — допустимое числовое значение,
+    // в том числе сумма корректировки баланса.
+    final isNegativeInteger = RegExp(r'^-[0-9]+$').hasMatch(normalized);
+
+    // Защита от выполнения формул при открытии CSV
+    // в табличных редакторах.
+    if (!isNegativeInteger && RegExp(r'^[\s]*[=+\-@]').hasMatch(normalized)) {
       normalized = "'$normalized";
     }
 

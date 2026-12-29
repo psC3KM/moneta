@@ -1,7 +1,8 @@
 enum TransactionType {
   expense,
   income,
-  transfer;
+  transfer,
+  adjustment;
 
   static TransactionType fromDatabaseValue(String value) {
     return TransactionType.values.firstWhere(

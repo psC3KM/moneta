@@ -53,6 +53,24 @@ void main() {
     };
   }
 
+  Map<String, dynamic> createAdjustment({required int amountMinor}) {
+    return {
+      'id': 'adjustment-1',
+      'type': 'adjustment',
+      'accountId': 'account-1',
+      'sourceAccountId': null,
+      'destinationAccountId': null,
+      'categoryId': null,
+      'amountMinor': amountMinor,
+      'destinationAmountMinor': null,
+      'feeAmountMinor': 0,
+      'occurredAt': '2026-12-28T12:00:00.000',
+      'comment': null,
+      'createdAt': '2026-12-28T12:00:00.000',
+      'updatedAt': '2026-12-28T12:00:00.000',
+    };
+  }
+
   test('accepts a valid backup', () {
     expect(
       () => BackupValidator.validate(createValidBackup()),
@@ -107,6 +125,44 @@ void main() {
       ..['sourceAccountId'] = 'account-1'
       ..['destinationAccountId'] = 'account-1'
       ..['destinationAmountMinor'] = 15000;
+
+    expect(() => BackupValidator.validate(backup), throwsFormatException);
+  });
+
+  test('accepts a positive balance adjustment', () {
+    final backup = createValidBackup();
+    final transactions = backup['transactions'] as List<dynamic>;
+
+    transactions.add(createAdjustment(amountMinor: 1240000));
+
+    expect(() => BackupValidator.validate(backup), returnsNormally);
+  });
+
+  test('accepts a negative balance adjustment', () {
+    final backup = createValidBackup();
+    final transactions = backup['transactions'] as List<dynamic>;
+
+    transactions.add(createAdjustment(amountMinor: -40000));
+
+    expect(() => BackupValidator.validate(backup), returnsNormally);
+  });
+
+  test('rejects a zero balance adjustment', () {
+    final backup = createValidBackup();
+    final transactions = backup['transactions'] as List<dynamic>;
+
+    transactions.add(createAdjustment(amountMinor: 0));
+
+    expect(() => BackupValidator.validate(backup), throwsFormatException);
+  });
+
+  test('rejects an adjustment with a category', () {
+    final backup = createValidBackup();
+    final transactions = backup['transactions'] as List<dynamic>;
+    final adjustment = createAdjustment(amountMinor: 10000);
+
+    adjustment['categoryId'] = 'category-1';
+    transactions.add(adjustment);
 
     expect(() => BackupValidator.validate(backup), throwsFormatException);
   });

@@ -121,7 +121,6 @@ class BackupValidator {
         TransactionType.values.any((value) => value.name == type),
         'Неизвестный тип операции: $type',
       );
-      _require(amount > 0, 'Сумма операции должна быть больше нуля.');
       _require(fee >= 0, 'Комиссия не может быть отрицательной.');
 
       _parseDate(item['occurredAt'], 'transactions[$index].occurredAt');
@@ -141,6 +140,7 @@ class BackupValidator {
       final destinationAmount = item['destinationAmountMinor'];
 
       if (type == TransactionType.transfer.name) {
+        _require(amount > 0, 'Сумма перевода должна быть больше нуля.');
         _require(
           accountId == null && categoryId == null,
           'У перевода не должно быть обычного счёта или категории.',
@@ -172,7 +172,27 @@ class BackupValidator {
             'Суммы перевода в одной валюте должны совпадать.',
           );
         }
+      } else if (type == TransactionType.adjustment.name) {
+        _require(amount != 0, 'Сумма корректировки не может быть нулевой.');
+        _require(
+          accountId is String && accountIds.contains(accountId),
+          'У корректировки указан неизвестный счёт.',
+        );
+        _require(
+          categoryId == null,
+          'У корректировки не должно быть категории.',
+        );
+        _require(
+          sourceAccountId == null && destinationAccountId == null,
+          'У корректировки не должно быть счетов перевода.',
+        );
+        _require(
+          destinationAmount == null,
+          'У корректировки не должно быть суммы получения.',
+        );
+        _require(fee == 0, 'У корректировки не может быть комиссии.');
       } else {
+        _require(amount > 0, 'Сумма операции должна быть больше нуля.');
         _require(
           accountId is String && accountIds.contains(accountId),
           'У операции указан неизвестный счёт.',

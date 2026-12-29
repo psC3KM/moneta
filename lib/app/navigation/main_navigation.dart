@@ -87,6 +87,7 @@ class _MainNavigationState extends State<MainNavigation> {
       TransactionType.expense => 'Расход сохранён',
       TransactionType.income => 'Доход сохранён',
       TransactionType.transfer => 'Перевод сохранён',
+      TransactionType.adjustment => 'Баланс скорректирован',
     };
 
     ScaffoldMessenger.of(context)

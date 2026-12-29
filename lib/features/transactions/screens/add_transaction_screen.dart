@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/enums/category_type.dart';
@@ -160,6 +159,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         return 'Новый доход';
       case TransactionType.transfer:
         return 'Новый перевод';
+      case TransactionType.adjustment:
+        return 'Корректировка баланса';
     }
   }
 
@@ -239,6 +240,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   Future<void> _save() async {
+    if (widget.type == TransactionType.adjustment) {
+      _showError('Корректировка баланса создаётся на странице счёта.');
+      return;
+    }
+
     if (_saving || !_formKey.currentState!.validate()) return;
 
     if (_isTransfer) {
@@ -347,9 +353,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _buildAccountDropdown({
@@ -465,10 +470,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       icon: const Icon(Icons.calendar_today_outlined),
       label: Text('Дата: ${_dateLabel(_occurredAt)}'),
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         alignment: Alignment.centerLeft,
       ),
     );
@@ -524,9 +526,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           const SizedBox(height: 16),
           TextFormField(
             controller: _feeController,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Комиссия (необязательно)',
               suffixText: source.currencyCode,
@@ -576,9 +576,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_screenTitle),
-      ),
+      appBar: AppBar(title: Text(_screenTitle)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _accounts.isEmpty
@@ -624,9 +622,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Сохранить'),
                   ),

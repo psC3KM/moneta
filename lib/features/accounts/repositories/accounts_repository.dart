@@ -122,10 +122,13 @@ class AccountsRepository {
 
     for (final transaction in transactions) {
       if (transaction.accountId == accountId) {
-        if (transaction.type == 'income') {
-          balance += transaction.amountMinor;
-        } else if (transaction.type == 'expense') {
-          balance -= transaction.amountMinor;
+        switch (transaction.type) {
+          case 'income':
+            balance += transaction.amountMinor;
+          case 'expense':
+            balance -= transaction.amountMinor;
+          case 'adjustment':
+            balance += transaction.amountMinor;
         }
       }
 

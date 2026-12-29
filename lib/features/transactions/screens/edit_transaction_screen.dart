@@ -119,6 +119,13 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       }
 
       final type = TransactionType.fromDatabaseValue(transaction.type);
+
+      if (type == TransactionType.adjustment) {
+        throw StateError(
+          'Корректировку баланса нельзя редактировать как обычную операцию.',
+        );
+      }
+
       final accounts = await _accountsRepository.getActiveAccounts();
 
       List<Category> categories = [];
@@ -258,6 +265,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         return 'Редактировать доход';
       case TransactionType.transfer:
         return 'Редактировать перевод';
+      case TransactionType.adjustment:
+        return 'Корректировка баланса';
       case null:
         return 'Редактирование';
     }

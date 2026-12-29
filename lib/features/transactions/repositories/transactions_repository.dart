@@ -88,6 +88,47 @@ class TransactionsRepository {
     return id;
   }
 
+  /// Creates a balance adjustment.
+  ///
+  /// [amountMinor] is a signed difference:
+  /// positive value increases the balance,
+  /// negative value decreases the balance.
+  Future<String> createBalanceAdjustment({
+    required String accountId,
+    required int amountMinor,
+    required DateTime occurredAt,
+    String? comment,
+  }) async {
+    if (amountMinor == 0) {
+      throw ArgumentError('Adjustment amount cannot be zero.');
+    }
+
+    await _requireActiveAccount(accountId);
+
+    final id = _uuid.v4();
+    final now = DateTime.now();
+
+    await database
+        .into(database.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: id,
+            type: TransactionType.adjustment.name,
+            accountId: Value(accountId),
+            categoryId: const Value(null),
+            amountMinor: amountMinor,
+            destinationAmountMinor: const Value(null),
+            feeAmountMinor: const Value(0),
+            occurredAt: occurredAt,
+            comment: Value(_normalizeComment(comment)),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    return id;
+  }
+
   Future<String> createTransfer({
     required String sourceAccountId,
     required String destinationAccountId,
@@ -168,6 +209,10 @@ class TransactionsRepository {
     }
 
     final type = TransactionType.fromDatabaseValue(existing.type);
+
+    if (type == TransactionType.adjustment) {
+      throw StateError('Balance adjustments cannot be edited.');
+    }
 
     if (type == TransactionType.transfer) {
       await _updateTransfer(

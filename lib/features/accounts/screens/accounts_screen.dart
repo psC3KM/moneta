@@ -169,6 +169,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         onTap: () => _openDetails(item),
                         onEdit: () => _openAccountForm(item),
                         onArchive: () => _archive(item.account),
+                        onDelete: () => _deleteOrArchive(item.account),
                       ),
                     ),
                 ],
@@ -210,6 +211,83 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось архивировать счёт: $error')),
+      );
+    }
+  }
+
+  Future<void> _deleteOrArchive(Account account) async {
+    try {
+      final hasTransactions = await _repository.hasTransactions(account.id);
+      if (!mounted) return;
+
+      if (hasTransactions) {
+        final shouldArchive = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('У счёта есть операции'),
+            content: Text(
+              '«${account.name}» нельзя удалить, поскольку с ним связана '
+              'история операций. Вместо этого можно архивировать счёт. '
+              'История и баланс сохранятся.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Архивировать'),
+              ),
+            ],
+          ),
+        );
+
+        if (shouldArchive != true) return;
+        await _repository.archiveAccount(account.id);
+        await _loadAccounts();
+
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Счёт перемещён в архив')));
+        return;
+      }
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Удалить пустой счёт?'),
+          content: Text(
+            'Счёт «${account.name}» будет удалён без возможности '
+            'восстановления.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Удалить'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true) return;
+      await _repository.deleteAccount(account.id);
+      await _loadAccounts();
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Счёт удалён')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось удалить или архивировать счёт: $error'),
+        ),
       );
     }
   }
@@ -272,12 +350,14 @@ class _AccountCard extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onArchive,
+    required this.onDelete,
   });
 
   final AccountWithBalance item;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onArchive;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -322,10 +402,12 @@ class _AccountCard extends StatelessWidget {
                 onSelected: (value) {
                   if (value == 'edit') onEdit();
                   if (value == 'archive') onArchive();
+                  if (value == 'delete') onDelete();
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'edit', child: Text('Редактировать')),
                   PopupMenuItem(value: 'archive', child: Text('В архив')),
+                  PopupMenuItem(value: 'delete', child: Text('Удалить')),
                 ],
               ),
             ],

@@ -102,6 +102,50 @@ class AccountsRepository {
     )..where((account) => account.id.equals(id))).getSingleOrNull();
   }
 
+  /// Returns true if the account is referenced by at least one transaction.
+  ///
+  /// Checks regular transactions, outgoing transfers, incoming transfers,
+  /// and balance adjustments.
+  Future<bool> hasTransactions(String accountId) async {
+    final transactions =
+        await (database.select(database.transactions)..where(
+              (transaction) =>
+                  transaction.accountId.equals(accountId) |
+                  transaction.sourceAccountId.equals(accountId) |
+                  transaction.destinationAccountId.equals(accountId),
+            ))
+            .get();
+
+    return transactions.isNotEmpty;
+  }
+
+  /// Deletes an account only if it has no associated transactions.
+  ///
+  /// The check and deletion are performed in one database transaction.
+  /// Accounts with transaction history must be archived instead.
+  Future<void> deleteAccount(String id) async {
+    await database.transaction(() async {
+      final account = await getAccountById(id);
+
+      if (account == null) {
+        throw StateError('Account not found: $id');
+      }
+
+      final hasRelatedTransactions = await hasTransactions(id);
+
+      if (hasRelatedTransactions) {
+        throw StateError(
+          'Cannot delete an account that has transactions. '
+          'Archive it instead.',
+        );
+      }
+
+      await (database.delete(
+        database.accounts,
+      )..where((account) => account.id.equals(id))).go();
+    });
+  }
+
   Future<int> calculateBalance(String accountId) async {
     final account = await getAccountById(accountId);
 

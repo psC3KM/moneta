@@ -172,4 +172,118 @@ void main() {
     expect(activeAccounts.length, 1);
     expect(archivedAccounts, isEmpty);
   });
+
+  test('Empty account can be deleted', () async {
+    final accountId = await createAccount();
+
+    expect(await accountsRepository.hasTransactions(accountId), isFalse);
+
+    await accountsRepository.deleteAccount(accountId);
+
+    expect(await accountsRepository.getAccountById(accountId), isNull);
+    expect(await accountsRepository.getActiveAccounts(), isEmpty);
+  });
+
+  test('Account with income cannot be deleted', () async {
+    final accountId = await createAccount();
+
+    final categoryId = await categoriesRepository.createCategory(
+      name: 'Salary',
+      type: CategoryType.income,
+      iconCode: 'salary',
+      colorValue: 0xFF00AA00,
+    );
+
+    await transactionsRepository.createIncome(
+      accountId: accountId,
+      categoryId: categoryId,
+      amountMinor: 5000,
+      occurredAt: DateTime(2026, 12, 27),
+    );
+
+    expect(await accountsRepository.hasTransactions(accountId), isTrue);
+
+    await expectLater(
+      accountsRepository.deleteAccount(accountId),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(await accountsRepository.getAccountById(accountId), isNotNull);
+  });
+
+  test('Account with balance adjustment cannot be deleted', () async {
+    final accountId = await createAccount();
+
+    await transactionsRepository.createBalanceAdjustment(
+      accountId: accountId,
+      amountMinor: 2500,
+      occurredAt: DateTime(2026, 12, 27),
+    );
+
+    expect(await accountsRepository.hasTransactions(accountId), isTrue);
+
+    await expectLater(
+      accountsRepository.deleteAccount(accountId),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(await accountsRepository.getAccountById(accountId), isNotNull);
+  });
+
+  test('Account used as transfer source cannot be deleted', () async {
+    final sourceAccountId = await createAccount(name: 'Source');
+    final destinationAccountId = await createAccount(name: 'Destination');
+
+    await transactionsRepository.createTransfer(
+      sourceAccountId: sourceAccountId,
+      destinationAccountId: destinationAccountId,
+      amountMinor: 1000,
+      destinationAmountMinor: 1000,
+      occurredAt: DateTime(2026, 12, 27),
+    );
+
+    expect(await accountsRepository.hasTransactions(sourceAccountId), isTrue);
+
+    await expectLater(
+      accountsRepository.deleteAccount(sourceAccountId),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(await accountsRepository.getAccountById(sourceAccountId), isNotNull);
+  });
+
+  test('Account used as transfer destination cannot be deleted', () async {
+    final sourceAccountId = await createAccount(name: 'Source');
+    final destinationAccountId = await createAccount(name: 'Destination');
+
+    await transactionsRepository.createTransfer(
+      sourceAccountId: sourceAccountId,
+      destinationAccountId: destinationAccountId,
+      amountMinor: 1000,
+      destinationAmountMinor: 1000,
+      occurredAt: DateTime(2026, 12, 27),
+    );
+
+    expect(
+      await accountsRepository.hasTransactions(destinationAccountId),
+      isTrue,
+    );
+
+    await expectLater(
+      accountsRepository.deleteAccount(destinationAccountId),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(
+      await accountsRepository.getAccountById(destinationAccountId),
+      isNotNull,
+    );
+  });
+
+  test('Deleting a nonexistent account throws an error', () async {
+    await expectLater(
+      accountsRepository.deleteAccount('missing-account'),
+      throwsA(isA<StateError>()),
+    );
+  });
 }

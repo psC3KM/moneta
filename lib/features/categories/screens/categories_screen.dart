@@ -23,22 +23,245 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   List<Category> _categories = [];
 
   static const Map<String, IconData> _icons = {
+    // Еда и напитки.
     'restaurant': Icons.restaurant_outlined,
+    'food': Icons.fastfood_outlined,
+    'groceries': Icons.shopping_basket_outlined,
+    'local_grocery': Icons.local_grocery_store_outlined,
+    'coffee': Icons.coffee_outlined,
+    'local_cafe': Icons.local_cafe_outlined,
+    'bakery': Icons.bakery_dining_outlined,
+    'local_bar': Icons.local_bar_outlined,
+    'icecream': Icons.icecream_outlined,
+    'lunch': Icons.lunch_dining_outlined,
+    'dinner': Icons.dinner_dining_outlined,
+
+    // Транспорт.
     'directions_car': Icons.directions_car_outlined,
+    'directions_bus': Icons.directions_bus_outlined,
+    'train': Icons.train_outlined,
+    'flight': Icons.flight_outlined,
+    'directions_bike': Icons.directions_bike_outlined,
+    'local_taxi': Icons.local_taxi_outlined,
+    'local_gas_station': Icons.local_gas_station_outlined,
+    'local_parking': Icons.local_parking_outlined,
+    'two_wheeler': Icons.two_wheeler_outlined,
+    'subway': Icons.subway_outlined,
+    'electric_car': Icons.electric_car_outlined,
+
+    // Дом и быт.
     'home': Icons.home_outlined,
+    'apartment': Icons.apartment_outlined,
+    'chair': Icons.chair_outlined,
+    'bed': Icons.bed_outlined,
+    'kitchen': Icons.kitchen_outlined,
+    'lightbulb': Icons.lightbulb_outline,
+    'water': Icons.water_drop_outlined,
+    'cleaning': Icons.cleaning_services_outlined,
+    'build': Icons.build_outlined,
+    'plumbing': Icons.plumbing_outlined,
+    'yard': Icons.yard_outlined,
+
+    // Покупки и одежда.
+    'shopping': Icons.shopping_bag_outlined,
+    'shopping_cart': Icons.shopping_cart_outlined,
+    'store': Icons.store_outlined,
+    'checkroom': Icons.checkroom_outlined,
+    'watch': Icons.watch_outlined,
+    'diamond': Icons.diamond_outlined,
+    'card_giftcard': Icons.card_giftcard_outlined,
+    'local_mall': Icons.local_mall_outlined,
+
+    // Здоровье и спорт.
     'medical': Icons.medical_services_outlined,
+    'local_hospital': Icons.local_hospital_outlined,
+    'medication': Icons.medication_outlined,
+    'healing': Icons.healing_outlined,
+    'health': Icons.health_and_safety_outlined,
+    'fitness': Icons.fitness_center_outlined,
+    'sports': Icons.sports_outlined,
+    'pool': Icons.pool_outlined,
+    'directions_run': Icons.directions_run_outlined,
+    'self_improvement': Icons.self_improvement_outlined,
+
+    // Развлечения и отдых.
     'movie': Icons.movie_outlined,
     'subscriptions': Icons.subscriptions_outlined,
-    'shopping': Icons.shopping_bag_outlined,
-    'category': Icons.category_outlined,
-    'work': Icons.work_outline,
+    'music': Icons.music_note_outlined,
+    'headphones': Icons.headphones_outlined,
+    'games': Icons.sports_esports_outlined,
+    'theater': Icons.theater_comedy_outlined,
+    'camera': Icons.camera_alt_outlined,
+    'photo': Icons.photo_camera_outlined,
+    'palette': Icons.palette_outlined,
+    'book': Icons.menu_book_outlined,
+    'beach': Icons.beach_access_outlined,
+    'park': Icons.park_outlined,
+    'celebration': Icons.celebration_outlined,
+
+    // Финансы.
     'payments': Icons.payments_outlined,
-    'card_giftcard': Icons.card_giftcard_outlined,
     'account_balance_wallet': Icons.account_balance_wallet_outlined,
-    'pets': Icons.pets_outlined,
+    'account_balance': Icons.account_balance_outlined,
+    'credit_card': Icons.credit_card_outlined,
+    'savings': Icons.savings_outlined,
+    'currency_exchange': Icons.currency_exchange_outlined,
+    'trending_up': Icons.trending_up_outlined,
+    'receipt': Icons.receipt_long_outlined,
+    'request_quote': Icons.request_quote_outlined,
+    'attach_money': Icons.attach_money,
+    'money': Icons.money_outlined,
+
+    // Работа и образование.
+    'work': Icons.work_outline,
+    'business': Icons.business_outlined,
+    'laptop': Icons.laptop_outlined,
+    'computer': Icons.computer_outlined,
+    'phone': Icons.phone_android_outlined,
     'school': Icons.school_outlined,
-    'fitness': Icons.fitness_center_outlined,
-    'coffee': Icons.coffee_outlined,
+    'menu_book': Icons.menu_book_outlined,
+    'science': Icons.science_outlined,
+    'psychology': Icons.psychology_outlined,
+    'workspace': Icons.workspace_premium_outlined,
+
+    // Животные и дети.
+    'pets': Icons.pets_outlined,
+    'child': Icons.child_care_outlined,
+    'toys': Icons.toys_outlined,
+    'cruelty_free': Icons.cruelty_free_outlined,
+
+    // Прочее.
+    'category': Icons.category_outlined,
+    'more': Icons.more_horiz,
+    'favorite': Icons.favorite_border,
+    'flight_takeoff': Icons.flight_takeoff_outlined,
+    'public': Icons.public_outlined,
+    'event': Icons.event_outlined,
+    'call': Icons.call_outlined,
+    'mail': Icons.mail_outline,
+    'wifi': Icons.wifi_outlined,
+    'cloud': Icons.cloud_outlined,
+    'bolt': Icons.bolt_outlined,
+    'extension': Icons.extension_outlined,
+  };
+
+  static const Map<String, List<String>> _iconGroups = {
+    'Еда и напитки': [
+      'restaurant',
+      'food',
+      'groceries',
+      'local_grocery',
+      'coffee',
+      'local_cafe',
+      'bakery',
+      'local_bar',
+      'icecream',
+      'lunch',
+      'dinner',
+    ],
+    'Транспорт': [
+      'directions_car',
+      'directions_bus',
+      'train',
+      'flight',
+      'directions_bike',
+      'local_taxi',
+      'local_gas_station',
+      'local_parking',
+      'two_wheeler',
+      'subway',
+      'electric_car',
+    ],
+    'Дом и быт': [
+      'home',
+      'apartment',
+      'chair',
+      'bed',
+      'kitchen',
+      'lightbulb',
+      'water',
+      'cleaning',
+      'build',
+      'plumbing',
+      'yard',
+    ],
+    'Покупки и одежда': [
+      'shopping',
+      'shopping_cart',
+      'store',
+      'checkroom',
+      'watch',
+      'diamond',
+      'card_giftcard',
+      'local_mall',
+    ],
+    'Здоровье и спорт': [
+      'medical',
+      'local_hospital',
+      'medication',
+      'healing',
+      'health',
+      'fitness',
+      'sports',
+      'pool',
+      'directions_run',
+      'self_improvement',
+    ],
+    'Развлечения и отдых': [
+      'movie',
+      'subscriptions',
+      'music',
+      'headphones',
+      'games',
+      'theater',
+      'camera',
+      'photo',
+      'palette',
+      'book',
+      'beach',
+      'park',
+      'celebration',
+    ],
+    'Финансы': [
+      'payments',
+      'account_balance_wallet',
+      'account_balance',
+      'credit_card',
+      'savings',
+      'currency_exchange',
+      'trending_up',
+      'receipt',
+      'request_quote',
+      'attach_money',
+      'money',
+    ],
+    'Работа и образование': [
+      'work',
+      'business',
+      'laptop',
+      'computer',
+      'phone',
+      'school',
+      'menu_book',
+      'science',
+      'psychology',
+      'workspace',
+    ],
+    'Животные и дети': ['pets', 'child', 'toys', 'cruelty_free'],
+    'Прочее': [
+      'category',
+      'more',
+      'favorite',
+      'flight_takeoff',
+      'public',
+      'event',
+      'call',
+      'mail',
+      'wifi',
+      'cloud',
+      'bolt',
+      'extension',
+    ],
   };
 
   @override
@@ -52,12 +275,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Future<void> _initialize() async {
     try {
       final existing = await _repository.getCategories(includeArchived: true);
+
       if (existing.isEmpty) {
         await _seedDefaults();
       }
+
       await _loadCategories();
     } catch (error) {
       if (!mounted) return;
+
       setState(() => _loading = false);
       _showError('Не удалось загрузить категории: $error');
     }
@@ -74,6 +300,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       ('Покупки', 'shopping', 0xFFCA789D),
       ('Другое', 'category', 0xFF77818C),
     ];
+
     const incomes = [
       ('Зарплата', 'work', 0xFF789B78),
       ('Подработка', 'payments', 0xFF5C8DAD),
@@ -139,6 +366,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         category: category,
         type: _selectedType,
         icons: _icons,
+        iconGroups: _iconGroups,
         colorGroups: CategoryColorPalette.groups,
       ),
     );
@@ -327,12 +555,14 @@ class _CategoryEditorDialog extends StatefulWidget {
     required this.category,
     required this.type,
     required this.icons,
+    required this.iconGroups,
     required this.colorGroups,
   });
 
   final Category? category;
   final CategoryType type;
   final Map<String, IconData> icons;
+  final Map<String, List<String>> iconGroups;
   final List<CategoryColorGroup> colorGroups;
 
   @override
@@ -413,55 +643,86 @@ class _CategoryEditorDialogState extends State<_CategoryEditorDialog> {
     }
   }
 
+  Widget _buildIconGroup(String title, List<String> iconCodes) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: theme.textTheme.labelLarge),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final code in iconCodes)
+              if (widget.icons.containsKey(code))
+                _buildIconChoice(code, widget.icons[code]!),
+          ],
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
+  }
+
+  Widget _buildIconChoice(String code, IconData icon) {
+    final selected = _iconCode == code;
+
+    return Tooltip(
+      message: code,
+      child: ChoiceChip(
+        label: Icon(icon, size: 22),
+        selected: selected,
+        onSelected: (_) {
+          setState(() => _iconCode = code);
+        },
+        padding: const EdgeInsets.all(8),
+        visualDensity: VisualDensity.standard,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
         widget.category == null ? 'Новая категория' : 'Редактирование',
       ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _nameController,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Название',
-                border: OutlineInputBorder(),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _nameController,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Название',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text('Иконка'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: widget.icons.entries.map((entry) {
-                final selected = _iconCode == entry.key;
-
-                return ChoiceChip(
-                  label: Icon(entry.value, size: 20),
-                  selected: selected,
-                  onSelected: (_) {
-                    setState(() => _iconCode = entry.key);
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 20),
-            const Text('Цвет'),
-            const SizedBox(height: 12),
-            CategoryColorPicker(
-              groups: widget.colorGroups,
-              selectedColor: _colorValue,
-              onColorSelected: (value) {
-                setState(() => _colorValue = value);
-              },
-            ),
-          ],
+              const SizedBox(height: 20),
+              const Text('Иконка'),
+              const SizedBox(height: 12),
+              for (final group in widget.iconGroups.entries)
+                _buildIconGroup(group.key, group.value),
+              const SizedBox(height: 4),
+              const Divider(),
+              const SizedBox(height: 16),
+              const Text('Цвет'),
+              const SizedBox(height: 12),
+              CategoryColorPicker(
+                groups: widget.colorGroups,
+                selectedColor: _colorValue,
+                onColorSelected: (value) {
+                  setState(() => _colorValue = value);
+                },
+              ),
+            ],
+          ),
         ),
       ),
       actions: [

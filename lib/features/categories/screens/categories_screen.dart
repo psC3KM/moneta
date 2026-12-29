@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/enums/category_type.dart';
 import '../../../database/app_database.dart';
+import '../constants/category_color_palette.dart';
 import '../repositories/categories_repository.dart';
 
 class CategoriesScreen extends StatefulWidget {
@@ -38,19 +39,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     'fitness': Icons.fitness_center_outlined,
     'coffee': Icons.coffee_outlined,
   };
-
-  static const List<int> _colors = [
-    0xFF789B78,
-    0xFF5C8DAD,
-    0xFFD49A52,
-    0xFFB87575,
-    0xFF8D79B5,
-    0xFF5D9B9A,
-    0xFFAA8A62,
-    0xFF77818C,
-    0xFFCA789D,
-    0xFF8A9B55,
-  ];
 
   @override
   void initState() {
@@ -145,7 +133,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         category: category,
         type: _selectedType,
         icons: _icons,
-        colors: _colors,
+        colors: CategoryColorPalette.colors,
       ),
     );
     if (result == true) {

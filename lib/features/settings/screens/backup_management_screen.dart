@@ -97,8 +97,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         'Счетов: ${restored.accountsCount}, '
         'категорий: ${restored.categoriesCount}, '
         'операций: ${restored.transactionsCount}. '
-        'Тема применится после перезапуска приложения, '
-        'иконка приложения восстановлена.',
+        'Тема применится после перезапуска приложения.'
       );
     });
   }

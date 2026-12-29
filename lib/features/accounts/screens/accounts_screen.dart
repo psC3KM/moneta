@@ -108,7 +108,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
     if (oldIndex == newIndex) return;
 
     final reordered = List<AccountWithBalance>.of(_accounts);
-    if (newIndex > oldIndex) newIndex--;
 
     final item = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, item);

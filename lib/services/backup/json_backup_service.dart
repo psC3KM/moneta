@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/app_database.dart';
+import '../app_icon_service.dart';
 import '../settings_service.dart';
 import 'backup_validator.dart';
 
@@ -25,16 +26,28 @@ class JsonBackupService {
   final AppDatabase database;
 
   Future<String> createBackup() async {
-    final accounts = await database.select(database.accounts).get();
+    final accounts =
+        await (database.select(database.accounts)..orderBy([
+              (account) => OrderingTerm.asc(account.isArchived),
+              (account) => OrderingTerm.asc(account.activeSortOrder),
+              (account) => OrderingTerm.asc(account.archivedSortOrder),
+            ]))
+            .get();
+
     final categories = await database.select(database.categories).get();
     final transactions = await database.select(database.transactions).get();
+
     final themeMode = await SettingsService.loadThemeMode();
+    final selectedAppIcon = await AppIconService.loadSelectedIcon();
 
     final backup = {
       'format': BackupValidator.backupFormat,
       'schemaVersion': BackupValidator.currentSchemaVersion,
       'exportedAt': DateTime.now().toIso8601String(),
-      'appSettings': {'themeMode': themeMode.name},
+      'appSettings': {
+        'themeMode': themeMode.name,
+        'selectedAppIcon': selectedAppIcon,
+      },
       'accounts': accounts.map((item) {
         return {
           'id': item.id,
@@ -46,6 +59,8 @@ class JsonBackupService {
           'createdAt': item.createdAt.toIso8601String(),
           'isArchived': item.isArchived,
           'archivedAt': item.archivedAt?.toIso8601String(),
+          'activeSortOrder': item.activeSortOrder,
+          'archivedSortOrder': item.archivedSortOrder,
         };
       }).toList(),
       'categories': categories.map((item) {
@@ -111,96 +126,161 @@ class JsonBackupService {
 
     BackupValidator.validate(decoded);
 
+    final schemaVersion = decoded['schemaVersion'] as int;
     final accounts = decoded['accounts'] as List<dynamic>;
     final categories = decoded['categories'] as List<dynamic>;
     final transactions = decoded['transactions'] as List<dynamic>;
 
-    await database.transaction(() async {
-      // Сначала удаляем операции, затем категории и счета:
-      // так не нарушаются внешние ключи SQLite.
-      await database.delete(database.transactions).go();
-      await database.delete(database.categories).go();
-      await database.delete(database.accounts).go();
-
-      for (final raw in accounts) {
-        final item = raw as Map<String, dynamic>;
-
-        await database
-            .into(database.accounts)
-            .insert(
-              AccountsCompanion.insert(
-                id: item['id'] as String,
-                name: item['name'] as String,
-                type: item['type'] as String,
-                currencyCode: item['currencyCode'] as String,
-                initialBalanceMinor: item['initialBalanceMinor'] as int,
-                includeInTotal: Value(item['includeInTotal'] as bool),
-                createdAt: DateTime.parse(item['createdAt'] as String),
-                isArchived: Value(item['isArchived'] as bool),
-                archivedAt: Value(
-                  item['archivedAt'] == null
-                      ? null
-                      : DateTime.parse(item['archivedAt'] as String),
-                ),
-              ),
-            );
-      }
-
-      for (final raw in categories) {
-        final item = raw as Map<String, dynamic>;
-
-        await database
-            .into(database.categories)
-            .insert(
-              CategoriesCompanion.insert(
-                id: item['id'] as String,
-                name: item['name'] as String,
-                type: item['type'] as String,
-                iconCode: item['iconCode'] as String,
-                colorValue: item['colorValue'] as int,
-                isArchived: Value(item['isArchived'] as bool),
-                createdAt: DateTime.parse(item['createdAt'] as String),
-                updatedAt: DateTime.parse(item['updatedAt'] as String),
-              ),
-            );
-      }
-
-      for (final raw in transactions) {
-        final item = raw as Map<String, dynamic>;
-
-        await database
-            .into(database.transactions)
-            .insert(
-              TransactionsCompanion.insert(
-                id: item['id'] as String,
-                type: item['type'] as String,
-                accountId: Value(item['accountId'] as String?),
-                sourceAccountId: Value(item['sourceAccountId'] as String?),
-                destinationAccountId: Value(
-                  item['destinationAccountId'] as String?,
-                ),
-                categoryId: Value(item['categoryId'] as String?),
-                amountMinor: item['amountMinor'] as int,
-                destinationAmountMinor: Value(
-                  item['destinationAmountMinor'] as int?,
-                ),
-                feeAmountMinor: Value(item['feeAmountMinor'] as int),
-                occurredAt: DateTime.parse(item['occurredAt'] as String),
-                comment: Value(item['comment'] as String?),
-                createdAt: DateTime.parse(item['createdAt'] as String),
-                updatedAt: DateTime.parse(item['updatedAt'] as String),
-              ),
-            );
-      }
-    });
-
     final settings = decoded['appSettings'] as Map<String, dynamic>;
+
     final themeModeName = settings['themeMode'] as String;
+
     final themeMode = ThemeMode.values.firstWhere(
       (mode) => mode.name == themeModeName,
     );
 
-    await SettingsService.saveThemeMode(themeMode);
+    final previousThemeMode = await SettingsService.loadThemeMode();
+
+    String? previousAppIcon;
+    final targetAppIcon = schemaVersion >= BackupValidator.currentSchemaVersion
+        ? settings['selectedAppIcon'] as String
+        : null;
+
+    if (targetAppIcon != null) {
+      previousAppIcon = await AppIconService.loadSelectedIcon();
+    }
+
+    var themeChanged = false;
+    var iconChangeAttempted = false;
+
+    try {
+      await SettingsService.saveThemeMode(themeMode);
+      themeChanged = true;
+
+      if (targetAppIcon != null) {
+        iconChangeAttempted = true;
+        await AppIconService.changeAppIcon(targetAppIcon);
+      }
+
+      await database.transaction(() async {
+        // Сначала удаляем операции, затем категории и счета:
+        // так не нарушаются внешние ключи SQLite.
+        await database.delete(database.transactions).go();
+        await database.delete(database.categories).go();
+        await database.delete(database.accounts).go();
+
+        var legacyActiveSortOrder = 0;
+        var legacyArchivedSortOrder = 0;
+
+        for (final raw in accounts) {
+          final item = raw as Map<String, dynamic>;
+
+          final isArchived = item['isArchived'] as bool;
+
+          // В старых копиях порядок не сохранялся.
+          // Восстанавливаем его по порядку записей в JSON.
+          final activeSortOrder = schemaVersion >= 2
+              ? item['activeSortOrder'] as int
+              : isArchived
+              ? 0
+              : legacyActiveSortOrder++;
+
+          final archivedSortOrder = schemaVersion >= 2
+              ? item['archivedSortOrder'] as int
+              : isArchived
+              ? legacyArchivedSortOrder++
+              : 0;
+
+          await database
+              .into(database.accounts)
+              .insert(
+                AccountsCompanion.insert(
+                  id: item['id'] as String,
+                  name: item['name'] as String,
+                  type: item['type'] as String,
+                  currencyCode: item['currencyCode'] as String,
+                  initialBalanceMinor: item['initialBalanceMinor'] as int,
+                  includeInTotal: Value(item['includeInTotal'] as bool),
+                  createdAt: DateTime.parse(item['createdAt'] as String),
+                  isArchived: Value(isArchived),
+                  archivedAt: Value(
+                    item['archivedAt'] == null
+                        ? null
+                        : DateTime.parse(item['archivedAt'] as String),
+                  ),
+                  activeSortOrder: Value(activeSortOrder),
+                  archivedSortOrder: Value(archivedSortOrder),
+                ),
+              );
+        }
+
+        for (final raw in categories) {
+          final item = raw as Map<String, dynamic>;
+
+          await database
+              .into(database.categories)
+              .insert(
+                CategoriesCompanion.insert(
+                  id: item['id'] as String,
+                  name: item['name'] as String,
+                  type: item['type'] as String,
+                  iconCode: item['iconCode'] as String,
+                  colorValue: item['colorValue'] as int,
+                  isArchived: Value(item['isArchived'] as bool),
+                  createdAt: DateTime.parse(item['createdAt'] as String),
+                  updatedAt: DateTime.parse(item['updatedAt'] as String),
+                ),
+              );
+        }
+
+        for (final raw in transactions) {
+          final item = raw as Map<String, dynamic>;
+
+          await database
+              .into(database.transactions)
+              .insert(
+                TransactionsCompanion.insert(
+                  id: item['id'] as String,
+                  type: item['type'] as String,
+                  accountId: Value(item['accountId'] as String?),
+                  sourceAccountId: Value(item['sourceAccountId'] as String?),
+                  destinationAccountId: Value(
+                    item['destinationAccountId'] as String?,
+                  ),
+                  categoryId: Value(item['categoryId'] as String?),
+                  amountMinor: item['amountMinor'] as int,
+                  destinationAmountMinor: Value(
+                    item['destinationAmountMinor'] as int?,
+                  ),
+                  feeAmountMinor: Value(item['feeAmountMinor'] as int),
+                  occurredAt: DateTime.parse(item['occurredAt'] as String),
+                  comment: Value(item['comment'] as String?),
+                  createdAt: DateTime.parse(item['createdAt'] as String),
+                  updatedAt: DateTime.parse(item['updatedAt'] as String),
+                ),
+              );
+        }
+      });
+    } catch (_) {
+      // Если восстановление не удалось, возвращаем прежние настройки.
+      if (iconChangeAttempted && previousAppIcon != null) {
+        try {
+          await AppIconService.changeAppIcon(previousAppIcon);
+        } catch (_) {
+          // Не скрываем исходную ошибку восстановления.
+        }
+      }
+
+      if (themeChanged) {
+        try {
+          await SettingsService.saveThemeMode(previousThemeMode);
+        } catch (_) {
+          // Не скрываем исходную ошибку восстановления.
+        }
+      }
+
+      rethrow;
+    }
 
     return BackupRestoreSummary(
       accountsCount: accounts.length,

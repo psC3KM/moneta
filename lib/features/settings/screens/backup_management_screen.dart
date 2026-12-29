@@ -76,6 +76,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
 
       // Перед заменой базы обязательно сохраняем её текущее состояние.
       final safetyContent = await _jsonBackupService.createBackup();
+
       final safetySaved = await _backupService.saveSafetyBackup(safetyContent);
 
       if (!mounted) return;
@@ -96,7 +97,8 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         'Счетов: ${restored.accountsCount}, '
         'категорий: ${restored.categoriesCount}, '
         'операций: ${restored.transactionsCount}. '
-        'Новая тема применится после перезапуска приложения.',
+        'Тема применится после перезапуска приложения, '
+        'иконка приложения восстановлена.',
       );
     });
   }
@@ -183,7 +185,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 SettingsTile(
                   icon: Icons.backup_outlined,
                   title: 'Полная резервная копия',
-                  subtitle: 'Счета, категории, операции и настройки · JSON',
+                  subtitle: 'Счета, категории, операции, порядок счетов и настройки · JSON',
                   onTap: _isBusy ? null : _exportJson,
                 ),
                 const SizedBox(height: 8),

@@ -1,3 +1,4 @@
+
 import '../../core/enums/account_type.dart';
 import '../../core/enums/category_type.dart';
 import '../../core/enums/transaction_type.dart';
@@ -5,26 +6,50 @@ import '../../core/enums/transaction_type.dart';
 class BackupValidator {
   BackupValidator._();
 
-  static const int currentSchemaVersion = 1;
+  static const int currentSchemaVersion = 2;
+  static const int legacySchemaVersion = 1;
   static const String backupFormat = 'moneta_backup';
+
+  static const List<String> supportedAppIconIds = [
+    '01',
+    '02',
+    '03',
+    '04',
+    '05',
+    '06',
+    '07',
+    '08',
+  ];
 
   static void validate(Map<String, dynamic> data) {
     _require(
       data['format'] == backupFormat,
       'Неизвестный формат резервной копии.',
     );
+
+    final schemaVersion = data['schemaVersion'];
+
     _require(
-      data['schemaVersion'] == currentSchemaVersion,
+      schemaVersion == legacySchemaVersion ||
+          schemaVersion == currentSchemaVersion,
       'Версия резервной копии не поддерживается.',
     );
 
     _parseDate(data['exportedAt'], 'exportedAt');
 
     final appSettings = _requireMap(data['appSettings'], 'appSettings');
+
     _require(
       ThemeModeValues.values.contains(appSettings['themeMode']),
       'Некорректная настройка темы.',
     );
+
+    if (schemaVersion == currentSchemaVersion) {
+      _require(
+        supportedAppIconIds.contains(appSettings['selectedAppIcon']),
+        'Некорректная настройка иконки приложения.',
+      );
+    }
 
     final accounts = _requireList(data['accounts'], 'accounts');
     final categories = _requireList(data['categories'], 'categories');
@@ -34,6 +59,9 @@ class BackupValidator {
     final categoryIds = <String>{};
     final accountCurrencies = <String, String>{};
     final categoryTypes = <String, String>{};
+
+    final activeSortOrders = <int>{};
+    final archivedSortOrders = <int>{};
 
     for (var index = 0; index < accounts.length; index++) {
       final item = _requireMap(accounts[index], 'accounts[$index]');
@@ -46,10 +74,12 @@ class BackupValidator {
       );
 
       _require(name.trim().isNotEmpty, 'Название счёта не может быть пустым.');
+
       _require(
         AccountType.values.any((value) => value.name == type),
         'Неизвестный тип счёта: $type',
       );
+
       _require(
         RegExp(r'^[A-Z]{3}$').hasMatch(currency),
         'Некорректный код валюты счёта: $currency',
@@ -59,16 +89,58 @@ class BackupValidator {
         item['initialBalanceMinor'],
         'accounts[$index].initialBalanceMinor',
       );
+
       _requireBool(item['includeInTotal'], 'accounts[$index].includeInTotal');
-      _requireBool(item['isArchived'], 'accounts[$index].isArchived');
+
+      final isArchived = _requireBool(
+        item['isArchived'],
+        'accounts[$index].isArchived',
+      );
+
       _parseDate(item['createdAt'], 'accounts[$index].createdAt');
 
       final archivedAt = item['archivedAt'];
+
       if (archivedAt != null) {
         _parseDate(archivedAt, 'accounts[$index].archivedAt');
       }
 
+      if (schemaVersion == currentSchemaVersion) {
+        final activeSortOrder = _requireInt(
+          item['activeSortOrder'],
+          'accounts[$index].activeSortOrder',
+        );
+
+        final archivedSortOrder = _requireInt(
+          item['archivedSortOrder'],
+          'accounts[$index].archivedSortOrder',
+        );
+
+        _require(
+          activeSortOrder >= 0,
+          'Порядок активного счёта не может быть отрицательным.',
+        );
+
+        _require(
+          archivedSortOrder >= 0,
+          'Порядок архивного счёта не может быть отрицательным.',
+        );
+
+        if (isArchived) {
+          _require(
+            archivedSortOrders.add(archivedSortOrder),
+            'Повторяется порядок архивных счетов.',
+          );
+        } else {
+          _require(
+            activeSortOrders.add(activeSortOrder),
+            'Повторяется порядок активных счетов.',
+          );
+        }
+      }
+
       _require(accountIds.add(id), 'Повторяется ID счёта: $id');
+
       accountCurrencies[id] = currency;
     }
 
@@ -86,7 +158,9 @@ class BackupValidator {
         name.trim().isNotEmpty,
         'Название категории не может быть пустым.',
       );
+
       _require(iconCode.trim().isNotEmpty, 'У категории должна быть иконка.');
+
       _require(
         CategoryType.values.any((value) => value.name == type),
         'Неизвестный тип категории: $type',
@@ -94,24 +168,31 @@ class BackupValidator {
 
       _requireInt(item['colorValue'], 'categories[$index].colorValue');
       _requireBool(item['isArchived'], 'categories[$index].isArchived');
+
       _parseDate(item['createdAt'], 'categories[$index].createdAt');
       _parseDate(item['updatedAt'], 'categories[$index].updatedAt');
 
       _require(categoryIds.add(id), 'Повторяется ID категории: $id');
+
       categoryTypes[id] = type;
     }
 
     final transactionIds = <String>{};
 
     for (var index = 0; index < transactions.length; index++) {
-      final item = _requireMap(transactions[index], 'transactions[$index]');
+      final item = _requireMap(
+        transactions[index],
+        'transactions[$index]',
+      );
 
       final id = _requireString(item['id'], 'transactions[$index].id');
       final type = _requireString(item['type'], 'transactions[$index].type');
+
       final amount = _requireInt(
         item['amountMinor'],
         'transactions[$index].amountMinor',
       );
+
       final fee = _requireInt(
         item['feeAmountMinor'],
         'transactions[$index].feeAmountMinor',
@@ -121,6 +202,7 @@ class BackupValidator {
         TransactionType.values.any((value) => value.name == type),
         'Неизвестный тип операции: $type',
       );
+
       _require(fee >= 0, 'Комиссия не может быть отрицательной.');
 
       _parseDate(item['occurredAt'], 'transactions[$index].occurredAt');
@@ -128,6 +210,7 @@ class BackupValidator {
       _parseDate(item['updatedAt'], 'transactions[$index].updatedAt');
 
       final comment = item['comment'];
+
       _require(
         comment == null || comment is String,
         'Некорректный комментарий операции.',
@@ -141,23 +224,28 @@ class BackupValidator {
 
       if (type == TransactionType.transfer.name) {
         _require(amount > 0, 'Сумма перевода должна быть больше нуля.');
+
         _require(
           accountId == null && categoryId == null,
           'У перевода не должно быть обычного счёта или категории.',
         );
+
         _require(
           sourceAccountId is String && accountIds.contains(sourceAccountId),
           'У перевода указан неизвестный счёт отправления.',
         );
+
         _require(
           destinationAccountId is String &&
               accountIds.contains(destinationAccountId),
           'У перевода указан неизвестный счёт получения.',
         );
+
         _require(
           sourceAccountId != destinationAccountId,
           'Счета перевода должны различаться.',
         );
+
         _require(
           destinationAmount is int && destinationAmount > 0,
           'Некорректная сумма получения перевода.',
@@ -174,41 +262,51 @@ class BackupValidator {
         }
       } else if (type == TransactionType.adjustment.name) {
         _require(amount != 0, 'Сумма корректировки не может быть нулевой.');
+
         _require(
           accountId is String && accountIds.contains(accountId),
           'У корректировки указан неизвестный счёт.',
         );
+
         _require(
           categoryId == null,
           'У корректировки не должно быть категории.',
         );
+
         _require(
           sourceAccountId == null && destinationAccountId == null,
           'У корректировки не должно быть счетов перевода.',
         );
+
         _require(
           destinationAmount == null,
           'У корректировки не должно быть суммы получения.',
         );
+
         _require(fee == 0, 'У корректировки не может быть комиссии.');
       } else {
         _require(amount > 0, 'Сумма операции должна быть больше нуля.');
+
         _require(
           accountId is String && accountIds.contains(accountId),
           'У операции указан неизвестный счёт.',
         );
+
         _require(
           categoryId is String && categoryIds.contains(categoryId),
           'У операции указана неизвестная категория.',
         );
+
         _require(
           sourceAccountId == null && destinationAccountId == null,
           'У дохода или расхода не должно быть счетов перевода.',
         );
+
         _require(
           destinationAmount == null,
           'У дохода или расхода не должно быть суммы получения.',
         );
+
         _require(fee == 0, 'У дохода или расхода не может быть комиссии.');
 
         final expectedCategoryType = type == TransactionType.expense.name
@@ -258,6 +356,7 @@ class BackupValidator {
   static DateTime _parseDate(Object? value, String field) {
     if (value is String) {
       final result = DateTime.tryParse(value);
+
       if (result != null) return result;
     }
 

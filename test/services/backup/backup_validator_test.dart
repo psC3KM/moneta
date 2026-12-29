@@ -5,9 +5,9 @@ void main() {
   Map<String, dynamic> createValidBackup() {
     return {
       'format': 'moneta_backup',
-      'schemaVersion': 1,
+      'schemaVersion': 2,
       'exportedAt': '2026-12-27T12:00:00.000',
-      'appSettings': {'themeMode': 'system'},
+      'appSettings': {'themeMode': 'system', 'selectedAppIcon': '07'},
       'accounts': [
         {
           'id': 'account-1',
@@ -19,6 +19,8 @@ void main() {
           'createdAt': '2026-12-27T12:00:00.000',
           'isArchived': false,
           'archivedAt': null,
+          'activeSortOrder': 0,
+          'archivedSortOrder': 0,
         },
       ],
       'categories': [
@@ -53,6 +55,25 @@ void main() {
     };
   }
 
+  Map<String, dynamic> createLegacyBackup() {
+    final backup = createValidBackup();
+
+    backup['schemaVersion'] = 1;
+
+    final settings = backup['appSettings'] as Map<String, dynamic>;
+    settings.remove('selectedAppIcon');
+
+    final accounts = backup['accounts'] as List<dynamic>;
+
+    for (final raw in accounts) {
+      final account = raw as Map<String, dynamic>;
+      account.remove('activeSortOrder');
+      account.remove('archivedSortOrder');
+    }
+
+    return backup;
+  }
+
   Map<String, dynamic> createAdjustment({required int amountMinor}) {
     return {
       'id': 'adjustment-1',
@@ -71,15 +92,58 @@ void main() {
     };
   }
 
-  test('accepts a valid backup', () {
+  test('accepts a valid version 2 backup', () {
     expect(
       () => BackupValidator.validate(createValidBackup()),
       returnsNormally,
     );
   });
 
+  test('accepts a legacy version 1 backup', () {
+    expect(
+      () => BackupValidator.validate(createLegacyBackup()),
+      returnsNormally,
+    );
+  });
+
   test('rejects an unsupported schema version', () {
     final backup = createValidBackup()..['schemaVersion'] = 99;
+
+    expect(() => BackupValidator.validate(backup), throwsFormatException);
+  });
+
+  test('rejects an unknown application icon', () {
+    final backup = createValidBackup();
+    final settings = backup['appSettings'] as Map<String, dynamic>;
+
+    settings['selectedAppIcon'] = '99';
+
+    expect(() => BackupValidator.validate(backup), throwsFormatException);
+  });
+
+  test('rejects a negative account sort order', () {
+    final backup = createValidBackup();
+    final accounts = backup['accounts'] as List<dynamic>;
+    final account = accounts.first as Map<String, dynamic>;
+
+    account['activeSortOrder'] = -1;
+
+    expect(() => BackupValidator.validate(backup), throwsFormatException);
+  });
+
+  test('rejects duplicate active account sort orders', () {
+    final backup = createValidBackup();
+    final accounts = backup['accounts'] as List<dynamic>;
+
+    final secondAccount = Map<String, dynamic>.from(
+      accounts.first as Map<String, dynamic>,
+    );
+
+    secondAccount
+      ..['id'] = 'account-2'
+      ..['name'] = 'Второй счёт';
+
+    accounts.add(secondAccount);
 
     expect(() => BackupValidator.validate(backup), throwsFormatException);
   });

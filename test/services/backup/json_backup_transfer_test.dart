@@ -34,6 +34,7 @@ void main() {
             currencyCode: 'RUB',
             initialBalanceMinor: 100000,
             createdAt: now,
+            activeSortOrder: const Value(0),
           ),
         );
 
@@ -47,6 +48,7 @@ void main() {
             currencyCode: 'RUB',
             initialBalanceMinor: 0,
             createdAt: now,
+            activeSortOrder: const Value(1),
           ),
         );
 
@@ -60,6 +62,7 @@ void main() {
             currencyCode: 'USD',
             initialBalanceMinor: 0,
             createdAt: now,
+            activeSortOrder: const Value(2),
           ),
         );
 

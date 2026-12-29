@@ -71,8 +71,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) =>
-          _AccountFormSheet(repository: _repository, account: item?.account),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: _AccountFormSheet(
+          repository: _repository,
+          account: item?.account,
+        ),
+      ),
     );
 
     if (changed == true) {

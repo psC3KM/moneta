@@ -104,6 +104,32 @@ class _AccountsScreenState extends State<AccountsScreen> {
     await _loadAccounts();
   }
 
+  Future<void> _reorderActiveAccounts(int oldIndex, int newIndex) async {
+    if (oldIndex == newIndex) return;
+
+    final reordered = List<AccountWithBalance>.of(_accounts);
+    if (newIndex > oldIndex) newIndex--;
+
+    final item = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, item);
+
+    setState(() => _accounts = reordered);
+
+    try {
+      await _repository.reorderAccounts(
+        reordered.map((item) => item.account.id).toList(),
+        archived: false,
+      );
+    } catch (error) {
+      await _loadAccounts();
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось изменить порядок счетов: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -130,48 +156,77 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ? const Center(child: CircularProgressIndicator())
             : _error != null
             ? _ErrorState(message: _error!, onRetry: _loadAccounts)
-            : _accounts.isEmpty
-            ? ListView(
+            : CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(24),
-                children: [
-                  _TotalsCard(totals: _totalBalances),
-                  const SizedBox(height: 20),
-                  const SizedBox(height: 90),
-                  const Icon(Icons.account_balance_wallet_outlined, size: 54),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Нет активных счетов',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Добавьте карту, наличные или накопительный '
-                    'счёт, чтобы начать учитывать деньги.',
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              )
-            : ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                children: [
-                  _TotalsCard(totals: _totalBalances),
-                  const SizedBox(height: 20),
-                  Text('Мои счета', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 10),
-                  for (final item in _accounts)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _AccountCard(
-                        item: item,
-                        onTap: () => _openDetails(item),
-                        onEdit: () => _openAccountForm(item),
-                        onArchive: () => _archive(item.account),
-                        onDelete: () => _deleteOrArchive(item.account),
+                slivers: [
+                  if (_accounts.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          _TotalsCard(totals: _totalBalances),
+                          const SizedBox(height: 20),
+                          const SizedBox(height: 90),
+                          const Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 54,
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Нет активных счетов',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Добавьте карту, наличные или накопительный '
+                            'счёт, чтобы начать учитывать деньги.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ]),
+                      ),
+                    )
+                  else ...[
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          _TotalsCard(totals: _totalBalances),
+                          const SizedBox(height: 20),
+                          Text('Мои счета', style: theme.textTheme.titleLarge),
+                          const SizedBox(height: 10),
+                        ]),
                       ),
                     ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                      sliver: SliverReorderableList(
+                        itemCount: _accounts.length,
+                        onReorderItem: _reorderActiveAccounts,
+                        itemBuilder: (context, index) {
+                          final item = _accounts[index];
+
+                          return ReorderableDelayedDragStartListener(
+                            key: ValueKey(item.account.id),
+                            index: index,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _AccountCard(
+                                item: item,
+                                onTap: () => _openDetails(item),
+                                onEdit: () => _openAccountForm(item),
+                                onArchive: () => _archive(item.account),
+                                onDelete: () => _deleteOrArchive(item.account),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ],
               ),
       ),
@@ -1140,119 +1195,154 @@ class _ArchivedAccountsScreen extends StatefulWidget {
 }
 
 class _ArchivedAccountsScreenState extends State<_ArchivedAccountsScreen> {
-  late Future<List<AccountWithBalance>> _future;
+  List<AccountWithBalance> _accounts = [];
+  bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _future = widget.repository.getArchivedAccounts();
+    _load();
   }
 
-  void _reload() {
+  Future<void> _load() async {
     setState(() {
-      _future = widget.repository.getArchivedAccounts();
+      _loading = true;
+      _error = null;
     });
+
+    try {
+      final accounts = await widget.repository.getArchivedAccounts();
+      if (!mounted) return;
+
+      setState(() {
+        _accounts = accounts;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _reorderArchivedAccounts(int oldIndex, int newIndex) async {
+    if (oldIndex == newIndex) return;
+
+    final reordered = List<AccountWithBalance>.of(_accounts);
+    if (newIndex > oldIndex) newIndex--;
+
+    final item = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, item);
+
+    setState(() => _accounts = reordered);
+
+    try {
+      await widget.repository.reorderAccounts(
+        reordered.map((item) => item.account.id).toList(),
+        archived: true,
+      );
+    } catch (error) {
+      await _load();
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось изменить порядок счетов: $error')),
+      );
+    }
+  }
+
+  Future<void> _restore(AccountWithBalance item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Восстановить счёт?'),
+        content: Text(
+          '«${item.account.name}» снова появится в активном списке.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Восстановить'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await widget.repository.unarchiveAccount(item.account.id);
+      if (mounted) await _load();
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось восстановить счёт: $error')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Архив счетов')),
-      body: FutureBuilder<List<AccountWithBalance>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return _ErrorState(
-              message: snapshot.error.toString(),
-              onRetry: _reload,
-            );
-          }
-
-          final accounts = snapshot.data ?? [];
-
-          if (accounts.isEmpty) {
-            return const Center(child: Text('Архив пуст'));
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: accounts.length,
-            itemBuilder: (context, index) {
-              final item = accounts[index];
-              final type = AccountType.fromDatabaseValue(item.account.type);
-
-              return Card(
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.archive_outlined),
-                  ),
-                  title: Text(item.account.name),
-                  subtitle: Text(
-                    '${_accountTypeName(type)} · '
-                    '${item.account.currencyCode}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Восстановить счёт',
-                    icon: const Icon(Icons.unarchive_outlined),
-                    onPressed: () async {
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Восстановить счёт?'),
-                          content: Text(
-                            '«${item.account.name}» '
-                            'снова появится в активном списке.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () {
-                                Navigator.pop(context, false);
-                              },
-                              child: const Text('Отмена'),
-                            ),
-                            FilledButton(
-                              onPressed: () {
-                                Navigator.pop(context, true);
-                              },
-                              child: const Text('Восстановить'),
-                            ),
-                          ],
-                        ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? _ErrorState(message: _error!, onRetry: _load)
+          : _accounts.isEmpty
+          ? const Center(child: Text('Архив пуст'))
+          : CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  sliver: SliverReorderableList(
+                    itemCount: _accounts.length,
+                    onReorderItem: _reorderArchivedAccounts,
+                    itemBuilder: (context, index) {
+                      final item = _accounts[index];
+                      final type = AccountType.fromDatabaseValue(
+                        item.account.type,
                       );
 
-                      if (confirmed != true) return;
-
-                      try {
-                        await widget.repository.unarchiveAccount(
-                          item.account.id,
-                        );
-
-                        if (mounted) {
-                          _reload();
-                        }
-                      } catch (error) {
-                        if (!context.mounted) return;
-
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Не удалось восстановить счёт: $error',
+                      return ReorderableDelayedDragStartListener(
+                        key: ValueKey(item.account.id),
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Card(
+                            child: ListTile(
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.archive_outlined),
+                              ),
+                              title: Text(item.account.name),
+                              subtitle: Text(
+                                '${_accountTypeName(type)} · '
+                                '${item.account.currencyCode}',
+                              ),
+                              trailing: IconButton(
+                                tooltip: 'Восстановить счёт',
+                                icon: const Icon(Icons.unarchive_outlined),
+                                onPressed: () => _restore(item),
+                              ),
                             ),
                           ),
-                        );
-                      }
+                        ),
+                      );
                     },
                   ),
                 ),
-              );
-            },
-          );
-        },
-      ),
+              ],
+            ),
     );
   }
 }

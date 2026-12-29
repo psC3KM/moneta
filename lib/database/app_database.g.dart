@@ -112,6 +112,30 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _activeSortOrderMeta = const VerificationMeta(
+    'activeSortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> activeSortOrder = GeneratedColumn<int>(
+    'active_sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _archivedSortOrderMeta = const VerificationMeta(
+    'archivedSortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> archivedSortOrder = GeneratedColumn<int>(
+    'archived_sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -123,6 +147,8 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     createdAt,
     isArchived,
     archivedAt,
+    activeSortOrder,
+    archivedSortOrder,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -208,6 +234,24 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
       );
     }
+    if (data.containsKey('active_sort_order')) {
+      context.handle(
+        _activeSortOrderMeta,
+        activeSortOrder.isAcceptableOrUnknown(
+          data['active_sort_order']!,
+          _activeSortOrderMeta,
+        ),
+      );
+    }
+    if (data.containsKey('archived_sort_order')) {
+      context.handle(
+        _archivedSortOrderMeta,
+        archivedSortOrder.isAcceptableOrUnknown(
+          data['archived_sort_order']!,
+          _archivedSortOrderMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -253,6 +297,14 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}archived_at'],
       ),
+      activeSortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}active_sort_order'],
+      )!,
+      archivedSortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}archived_sort_order'],
+      )!,
     );
   }
 
@@ -272,6 +324,8 @@ class Account extends DataClass implements Insertable<Account> {
   final DateTime createdAt;
   final bool isArchived;
   final DateTime? archivedAt;
+  final int activeSortOrder;
+  final int archivedSortOrder;
   const Account({
     required this.id,
     required this.name,
@@ -282,6 +336,8 @@ class Account extends DataClass implements Insertable<Account> {
     required this.createdAt,
     required this.isArchived,
     this.archivedAt,
+    required this.activeSortOrder,
+    required this.archivedSortOrder,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -297,6 +353,8 @@ class Account extends DataClass implements Insertable<Account> {
     if (!nullToAbsent || archivedAt != null) {
       map['archived_at'] = Variable<DateTime>(archivedAt);
     }
+    map['active_sort_order'] = Variable<int>(activeSortOrder);
+    map['archived_sort_order'] = Variable<int>(archivedSortOrder);
     return map;
   }
 
@@ -313,6 +371,8 @@ class Account extends DataClass implements Insertable<Account> {
       archivedAt: archivedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(archivedAt),
+      activeSortOrder: Value(activeSortOrder),
+      archivedSortOrder: Value(archivedSortOrder),
     );
   }
 
@@ -333,6 +393,8 @@ class Account extends DataClass implements Insertable<Account> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
+      activeSortOrder: serializer.fromJson<int>(json['activeSortOrder']),
+      archivedSortOrder: serializer.fromJson<int>(json['archivedSortOrder']),
     );
   }
   @override
@@ -348,6 +410,8 @@ class Account extends DataClass implements Insertable<Account> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'isArchived': serializer.toJson<bool>(isArchived),
       'archivedAt': serializer.toJson<DateTime?>(archivedAt),
+      'activeSortOrder': serializer.toJson<int>(activeSortOrder),
+      'archivedSortOrder': serializer.toJson<int>(archivedSortOrder),
     };
   }
 
@@ -361,6 +425,8 @@ class Account extends DataClass implements Insertable<Account> {
     DateTime? createdAt,
     bool? isArchived,
     Value<DateTime?> archivedAt = const Value.absent(),
+    int? activeSortOrder,
+    int? archivedSortOrder,
   }) => Account(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -371,6 +437,8 @@ class Account extends DataClass implements Insertable<Account> {
     createdAt: createdAt ?? this.createdAt,
     isArchived: isArchived ?? this.isArchived,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+    activeSortOrder: activeSortOrder ?? this.activeSortOrder,
+    archivedSortOrder: archivedSortOrder ?? this.archivedSortOrder,
   );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -393,6 +461,12 @@ class Account extends DataClass implements Insertable<Account> {
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
           : this.archivedAt,
+      activeSortOrder: data.activeSortOrder.present
+          ? data.activeSortOrder.value
+          : this.activeSortOrder,
+      archivedSortOrder: data.archivedSortOrder.present
+          ? data.archivedSortOrder.value
+          : this.archivedSortOrder,
     );
   }
 
@@ -407,7 +481,9 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('includeInTotal: $includeInTotal, ')
           ..write('createdAt: $createdAt, ')
           ..write('isArchived: $isArchived, ')
-          ..write('archivedAt: $archivedAt')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('activeSortOrder: $activeSortOrder, ')
+          ..write('archivedSortOrder: $archivedSortOrder')
           ..write(')'))
         .toString();
   }
@@ -423,6 +499,8 @@ class Account extends DataClass implements Insertable<Account> {
     createdAt,
     isArchived,
     archivedAt,
+    activeSortOrder,
+    archivedSortOrder,
   );
   @override
   bool operator ==(Object other) =>
@@ -436,7 +514,9 @@ class Account extends DataClass implements Insertable<Account> {
           other.includeInTotal == this.includeInTotal &&
           other.createdAt == this.createdAt &&
           other.isArchived == this.isArchived &&
-          other.archivedAt == this.archivedAt);
+          other.archivedAt == this.archivedAt &&
+          other.activeSortOrder == this.activeSortOrder &&
+          other.archivedSortOrder == this.archivedSortOrder);
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -449,6 +529,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<DateTime> createdAt;
   final Value<bool> isArchived;
   final Value<DateTime?> archivedAt;
+  final Value<int> activeSortOrder;
+  final Value<int> archivedSortOrder;
   final Value<int> rowid;
   const AccountsCompanion({
     this.id = const Value.absent(),
@@ -460,6 +542,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.createdAt = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.activeSortOrder = const Value.absent(),
+    this.archivedSortOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AccountsCompanion.insert({
@@ -472,6 +556,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     required DateTime createdAt,
     this.isArchived = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.activeSortOrder = const Value.absent(),
+    this.archivedSortOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -489,6 +575,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<DateTime>? createdAt,
     Expression<bool>? isArchived,
     Expression<DateTime>? archivedAt,
+    Expression<int>? activeSortOrder,
+    Expression<int>? archivedSortOrder,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -502,6 +590,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (createdAt != null) 'created_at': createdAt,
       if (isArchived != null) 'is_archived': isArchived,
       if (archivedAt != null) 'archived_at': archivedAt,
+      if (activeSortOrder != null) 'active_sort_order': activeSortOrder,
+      if (archivedSortOrder != null) 'archived_sort_order': archivedSortOrder,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -516,6 +606,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<DateTime>? createdAt,
     Value<bool>? isArchived,
     Value<DateTime?>? archivedAt,
+    Value<int>? activeSortOrder,
+    Value<int>? archivedSortOrder,
     Value<int>? rowid,
   }) {
     return AccountsCompanion(
@@ -528,6 +620,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       createdAt: createdAt ?? this.createdAt,
       isArchived: isArchived ?? this.isArchived,
       archivedAt: archivedAt ?? this.archivedAt,
+      activeSortOrder: activeSortOrder ?? this.activeSortOrder,
+      archivedSortOrder: archivedSortOrder ?? this.archivedSortOrder,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -562,6 +656,12 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (archivedAt.present) {
       map['archived_at'] = Variable<DateTime>(archivedAt.value);
     }
+    if (activeSortOrder.present) {
+      map['active_sort_order'] = Variable<int>(activeSortOrder.value);
+    }
+    if (archivedSortOrder.present) {
+      map['archived_sort_order'] = Variable<int>(archivedSortOrder.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -580,6 +680,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('createdAt: $createdAt, ')
           ..write('isArchived: $isArchived, ')
           ..write('archivedAt: $archivedAt, ')
+          ..write('activeSortOrder: $activeSortOrder, ')
+          ..write('archivedSortOrder: $archivedSortOrder, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1176,7 +1278,7 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES categories (id) ON DELETE SET NULL',
+      'REFERENCES categories (id) ON DELETE RESTRICT',
     ),
   );
   static const VerificationMeta _amountMinorMeta = const VerificationMeta(
@@ -1925,16 +2027,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categories,
     transactions,
   ];
-  @override
-  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'categories',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('transactions', kind: UpdateKind.update)],
-    ),
-  ]);
 }
 
 typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
@@ -1947,6 +2039,8 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   required DateTime createdAt,
   Value<bool> isArchived,
   Value<DateTime?> archivedAt,
+  Value<int> activeSortOrder,
+  Value<int> archivedSortOrder,
   Value<int> rowid,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
@@ -1959,6 +2053,8 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<DateTime> createdAt,
   Value<bool> isArchived,
   Value<DateTime?> archivedAt,
+  Value<int> activeSortOrder,
+  Value<int> archivedSortOrder,
   Value<int> rowid,
 });
 
@@ -2075,6 +2171,16 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<DateTime> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get activeSortOrder => $composableBuilder(
+    column: $table.activeSortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get archivedSortOrder => $composableBuilder(
+    column: $table.archivedSortOrder,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2207,6 +2313,16 @@ class $$AccountsTableOrderingComposer
     column: $table.archivedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get activeSortOrder => $composableBuilder(
+    column: $table.activeSortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get archivedSortOrder => $composableBuilder(
+    column: $table.archivedSortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AccountsTableAnnotationComposer
@@ -2252,6 +2368,16 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get activeSortOrder => $composableBuilder(
+    column: $table.activeSortOrder,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get archivedSortOrder => $composableBuilder(
+    column: $table.archivedSortOrder,
     builder: (column) => column,
   );
 
@@ -2372,6 +2498,8 @@ class $$AccountsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
+                Value<int> activeSortOrder = const Value.absent(),
+                Value<int> archivedSortOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
@@ -2383,6 +2511,8 @@ class $$AccountsTableTableManager
                 createdAt: createdAt,
                 isArchived: isArchived,
                 archivedAt: archivedAt,
+                activeSortOrder: activeSortOrder,
+                archivedSortOrder: archivedSortOrder,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2396,6 +2526,8 @@ class $$AccountsTableTableManager
                 required DateTime createdAt,
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
+                Value<int> activeSortOrder = const Value.absent(),
+                Value<int> archivedSortOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
@@ -2407,6 +2539,8 @@ class $$AccountsTableTableManager
                 createdAt: createdAt,
                 isArchived: isArchived,
                 archivedAt: archivedAt,
+                activeSortOrder: activeSortOrder,
+                archivedSortOrder: archivedSortOrder,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

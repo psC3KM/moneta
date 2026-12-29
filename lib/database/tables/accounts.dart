@@ -20,6 +20,10 @@ class Accounts extends Table {
 
   DateTimeColumn get archivedAt => dateTime().nullable()();
 
+  IntColumn get activeSortOrder => integer().withDefault(const Constant(0))();
+
+  IntColumn get archivedSortOrder => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

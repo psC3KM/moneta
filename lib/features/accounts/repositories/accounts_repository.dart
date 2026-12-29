@@ -37,19 +37,26 @@ class AccountsRepository {
 
     final id = _uuid.v4();
 
-    await database
-        .into(database.accounts)
-        .insert(
-          AccountsCompanion.insert(
-            id: id,
-            name: normalizedName,
-            type: type.name,
-            currencyCode: normalizedCurrency,
-            initialBalanceMinor: initialBalanceMinor,
-            includeInTotal: Value(includeInTotal),
-            createdAt: DateTime.now(),
-          ),
-        );
+    await database.transaction(() async {
+      final activeAccounts = await (database.select(
+        database.accounts,
+      )..where((account) => account.isArchived.equals(false))).get();
+
+      await database
+          .into(database.accounts)
+          .insert(
+            AccountsCompanion.insert(
+              id: id,
+              name: normalizedName,
+              type: type.name,
+              currencyCode: normalizedCurrency,
+              initialBalanceMinor: initialBalanceMinor,
+              includeInTotal: Value(includeInTotal),
+              createdAt: DateTime.now(),
+              activeSortOrder: Value(activeAccounts.length),
+            ),
+          );
+    });
 
     return id;
   }
@@ -58,7 +65,9 @@ class AccountsRepository {
     final accounts =
         await (database.select(database.accounts)
               ..where((account) => account.isArchived.equals(false))
-              ..orderBy([(account) => OrderingTerm.asc(account.name)]))
+              ..orderBy([
+                (account) => OrderingTerm.asc(account.activeSortOrder),
+              ]))
             .get();
 
     final result = <AccountWithBalance>[];
@@ -79,7 +88,9 @@ class AccountsRepository {
     final accounts =
         await (database.select(database.accounts)
               ..where((account) => account.isArchived.equals(true))
-              ..orderBy([(account) => OrderingTerm.asc(account.name)]))
+              ..orderBy([
+                (account) => OrderingTerm.asc(account.archivedSortOrder),
+              ]))
             .get();
 
     final result = <AccountWithBalance>[];
@@ -143,6 +154,8 @@ class AccountsRepository {
       await (database.delete(
         database.accounts,
       )..where((account) => account.id.equals(id))).go();
+
+      await _normalizeSortOrder(archived: account.isArchived);
     });
   }
 
@@ -239,41 +252,150 @@ class AccountsRepository {
     );
   }
 
+  /// Archives an account and appends it to the archived list.
+  ///
+  /// Its active-list position is retained for later restoration.
+  /// Remaining active accounts are compacted after the account is archived.
   Future<void> archiveAccount(String id) async {
-    final account = await getAccountById(id);
+    await database.transaction(() async {
+      final account = await getAccountById(id);
 
-    if (account == null) {
-      throw StateError('Account not found: $id');
-    }
+      if (account == null) {
+        throw StateError('Account not found: $id');
+      }
 
-    if (account.isArchived) return;
+      if (account.isArchived) return;
 
-    await (database.update(
-      database.accounts,
-    )..where((item) => item.id.equals(id))).write(
-      AccountsCompanion(
-        isArchived: const Value(true),
-        archivedAt: Value(DateTime.now()),
-      ),
-    );
+      final archivedAccounts = await (database.select(
+        database.accounts,
+      )..where((item) => item.isArchived.equals(true))).get();
+
+      await (database.update(
+        database.accounts,
+      )..where((item) => item.id.equals(id))).write(
+        AccountsCompanion(
+          isArchived: const Value(true),
+          archivedAt: Value(DateTime.now()),
+          archivedSortOrder: Value(archivedAccounts.length),
+        ),
+      );
+
+      await _normalizeSortOrder(archived: false);
+    });
   }
 
+  /// Restores an account to its previously saved active-list position.
+  ///
+  /// If the list has changed while the account was archived, its old position
+  /// is clamped to the current list length. Other accounts are shifted to
+  /// make room, keeping all active positions unique and consecutive.
   Future<void> unarchiveAccount(String id) async {
-    final account = await getAccountById(id);
+    await database.transaction(() async {
+      final account = await getAccountById(id);
 
-    if (account == null) {
-      throw StateError('Account not found: $id');
+      if (account == null) {
+        throw StateError('Account not found: $id');
+      }
+
+      if (!account.isArchived) return;
+
+      final activeAccounts =
+          await (database.select(database.accounts)
+                ..where((item) => item.isArchived.equals(false))
+                ..orderBy([(item) => OrderingTerm.asc(item.activeSortOrder)]))
+              .get();
+
+      final insertionIndex = account.activeSortOrder
+          .clamp(0, activeAccounts.length)
+          .toInt();
+
+      // Shift from the end so each account gets its new position.
+      for (
+        var index = activeAccounts.length - 1;
+        index >= insertionIndex;
+        index--
+      ) {
+        final item = activeAccounts[index];
+
+        await (database.update(database.accounts)
+              ..where((row) => row.id.equals(item.id)))
+            .write(AccountsCompanion(activeSortOrder: Value(index + 1)));
+      }
+
+      await (database.update(
+        database.accounts,
+      )..where((item) => item.id.equals(id))).write(
+        AccountsCompanion(
+          isArchived: const Value(false),
+          archivedAt: const Value(null),
+          activeSortOrder: Value(insertionIndex),
+        ),
+      );
+
+      await _normalizeSortOrder(archived: true);
+    });
+  }
+
+  /// Saves a complete reordered list.
+  ///
+  /// The supplied IDs must contain exactly the accounts currently belonging
+  /// to the selected list. This prevents accidental cross-list reordering.
+  Future<void> reorderAccounts(
+    List<String> orderedAccountIds, {
+    required bool archived,
+  }) async {
+    await database.transaction(() async {
+      final currentAccounts = await (database.select(
+        database.accounts,
+      )..where((account) => account.isArchived.equals(archived))).get();
+
+      final currentIds = currentAccounts.map((account) => account.id).toSet();
+      final requestedIds = orderedAccountIds.toSet();
+
+      if (orderedAccountIds.length != currentAccounts.length ||
+          requestedIds.length != orderedAccountIds.length ||
+          !currentIds.containsAll(requestedIds)) {
+        throw ArgumentError(
+          'The reordered list must contain every account exactly once.',
+        );
+      }
+
+      for (var index = 0; index < orderedAccountIds.length; index++) {
+        final id = orderedAccountIds[index];
+
+        final companion = archived
+            ? AccountsCompanion(archivedSortOrder: Value(index))
+            : AccountsCompanion(activeSortOrder: Value(index));
+
+        await (database.update(
+          database.accounts,
+        )..where((account) => account.id.equals(id))).write(companion);
+      }
+    });
+  }
+
+  /// Reassigns consecutive positions in the selected list.
+  Future<void> _normalizeSortOrder({required bool archived}) async {
+    final accounts =
+        await (database.select(database.accounts)
+              ..where((account) => account.isArchived.equals(archived))
+              ..orderBy([
+                archived
+                    ? (account) => OrderingTerm.asc(account.archivedSortOrder)
+                    : (account) => OrderingTerm.asc(account.activeSortOrder),
+              ]))
+            .get();
+
+    for (var index = 0; index < accounts.length; index++) {
+      final account = accounts[index];
+
+      final companion = archived
+          ? AccountsCompanion(archivedSortOrder: Value(index))
+          : AccountsCompanion(activeSortOrder: Value(index));
+
+      await (database.update(
+        database.accounts,
+      )..where((item) => item.id.equals(account.id))).write(companion);
     }
-
-    if (!account.isArchived) return;
-
-    await (database.update(
-      database.accounts,
-    )..where((item) => item.id.equals(id))).write(
-      const AccountsCompanion(
-        isArchived: Value(false),
-        archivedAt: Value(null),
-      ),
-    );
   }
 }

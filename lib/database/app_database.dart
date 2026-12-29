@@ -47,7 +47,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,8 +55,35 @@ class AppDatabase extends _$AppDatabase {
       await migrator.createAll();
     },
     onUpgrade: (Migrator migrator, int from, int to) async {
-      // Здесь будут находиться будущие миграции.
-      // При изменении структуры базы увеличиваем schemaVersion.
+      if (from < 2) {
+        await migrator.addColumn(accounts, accounts.activeSortOrder);
+        await migrator.addColumn(accounts, accounts.archivedSortOrder);
+
+        // Сохраняем прежний порядок счетов по названию.
+        // Активные и архивные счета получают независимую нумерацию.
+        final existingAccounts =
+            await (select(accounts)..orderBy([
+                  (account) => OrderingTerm.asc(account.isArchived),
+                  (account) => OrderingTerm.asc(account.name),
+                ]))
+                .get();
+
+        var activeOrder = 0;
+        var archivedOrder = 0;
+
+        for (final account in existingAccounts) {
+          final isArchived = account.isArchived;
+
+          await (update(
+            accounts,
+          )..where((item) => item.id.equals(account.id))).write(
+            AccountsCompanion(
+              activeSortOrder: Value(isArchived ? 0 : activeOrder++),
+              archivedSortOrder: Value(isArchived ? archivedOrder++ : 0),
+            ),
+          );
+        }
+      }
     },
     beforeOpen: (details) async {
       // Включаем контроль внешних ключей SQLite.

@@ -4,6 +4,7 @@ import '../../../core/enums/category_type.dart';
 import '../../../database/app_database.dart';
 import '../constants/category_color_palette.dart';
 import '../repositories/categories_repository.dart';
+import '../widgets/category_color_picker.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -88,6 +89,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         colorValue: item.$3,
       );
     }
+
     for (final item in incomes) {
       await _repository.createCategory(
         name: item.$1,
@@ -103,7 +105,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       type: _selectedType,
       includeArchived: _showArchived,
     );
+
     if (!mounted) return;
+
     setState(() {
       _categories = result;
       _loading = false;
@@ -115,6 +119,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       _selectedType = type;
       _loading = true;
     });
+
     await _loadCategories();
   }
 
@@ -123,6 +128,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       _showArchived = value;
       _loading = true;
     });
+
     await _loadCategories();
   }
 
@@ -133,9 +139,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         category: category,
         type: _selectedType,
         icons: _icons,
-        colors: CategoryColorPalette.colors,
+        colorGroups: CategoryColorPalette.groups,
       ),
     );
+
     if (result == true) {
       await _loadCategories();
     }
@@ -162,6 +169,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         ],
       ),
     );
+
     if (confirmed == true) {
       await _repository.archiveCategory(category.id);
       await _loadCategories();
@@ -187,6 +195,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Категории'),
@@ -263,6 +272,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       final icon =
                           _icons[category.iconCode] ?? Icons.category_outlined;
                       final color = Color(category.colorValue);
+
                       return Card(
                         child: ListTile(
                           leading: CircleAvatar(
@@ -317,13 +327,13 @@ class _CategoryEditorDialog extends StatefulWidget {
     required this.category,
     required this.type,
     required this.icons,
-    required this.colors,
+    required this.colorGroups,
   });
 
   final Category? category;
   final CategoryType type;
   final Map<String, IconData> icons;
-  final List<int> colors;
+  final List<CategoryColorGroup> colorGroups;
 
   @override
   State<_CategoryEditorDialog> createState() => _CategoryEditorDialogState();
@@ -338,9 +348,13 @@ class _CategoryEditorDialogState extends State<_CategoryEditorDialog> {
   @override
   void initState() {
     super.initState();
+
     _nameController = TextEditingController(text: widget.category?.name ?? '');
+
     _iconCode = widget.category?.iconCode ?? widget.icons.keys.first;
-    _colorValue = widget.category?.colorValue ?? widget.colors.first;
+
+    _colorValue =
+        widget.category?.colorValue ?? widget.colorGroups.first.colors.first;
   }
 
   @override
@@ -351,16 +365,20 @@ class _CategoryEditorDialogState extends State<_CategoryEditorDialog> {
 
   Future<void> _save() async {
     final name = _nameController.text.trim();
+
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Введите название категории')),
       );
       return;
     }
+
     setState(() => _saving = true);
+
     try {
       final database = AppDatabase();
       final repository = CategoriesRepository(database);
+
       try {
         if (widget.category == null) {
           await repository.createCategory(
@@ -380,10 +398,15 @@ class _CategoryEditorDialogState extends State<_CategoryEditorDialog> {
       } finally {
         await database.close();
       }
-      if (mounted) Navigator.pop(context, true);
+
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
     } catch (error) {
       if (!mounted) return;
+
       setState(() => _saving = false);
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось сохранить категорию: $error')),
       );
@@ -418,43 +441,25 @@ class _CategoryEditorDialogState extends State<_CategoryEditorDialog> {
               runSpacing: 8,
               children: widget.icons.entries.map((entry) {
                 final selected = _iconCode == entry.key;
+
                 return ChoiceChip(
                   label: Icon(entry.value, size: 20),
                   selected: selected,
-                  onSelected: (_) => setState(() => _iconCode = entry.key),
+                  onSelected: (_) {
+                    setState(() => _iconCode = entry.key);
+                  },
                 );
               }).toList(),
             ),
             const SizedBox(height: 20),
             const Text('Цвет'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: widget.colors.map((value) {
-                final selected = _colorValue == value;
-                return InkWell(
-                  onTap: () => setState(() => _colorValue = value),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Color(value),
-                      shape: BoxShape.circle,
-                      border: selected
-                          ? Border.all(
-                              color: Theme.of(context).colorScheme.onSurface,
-                              width: 3,
-                            )
-                          : null,
-                    ),
-                    child: selected
-                        ? const Icon(Icons.check, color: Colors.white, size: 18)
-                        : null,
-                  ),
-                );
-              }).toList(),
+            const SizedBox(height: 12),
+            CategoryColorPicker(
+              groups: widget.colorGroups,
+              selectedColor: _colorValue,
+              onColorSelected: (value) {
+                setState(() => _colorValue = value);
+              },
             ),
           ],
         ),
